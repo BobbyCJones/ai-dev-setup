@@ -1,6 +1,5 @@
 # Repo-managed bash snippet for ai-dev-setup.
-# The installer copies this file to $HOME/.ai-dev-setup/bash/
-# and ~/.bashrc sources it via a single include block.
+# ~/.bashrc sources this file from the repo via a single include block.
 
 # `mise activate bash` mis-splits Windows-style PATH entries under Git
 # Bash/MSYS (each "C:\..." becomes a stray "C" plus the real path),

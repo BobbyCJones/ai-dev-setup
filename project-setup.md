@@ -20,7 +20,7 @@ python = "3.12"
 ruby   = "3.3"
 ```
 
-In PowerShell, `mise activate` switches versions when you enter the directory. In Git Bash, the machine setup skips `mise activate` and relies on shims, which resolve versions per directory. Project `[env]` values do not load in Git Bash; use `.envrc` for those.
+In PowerShell 7, `mise activate` switches versions when you enter the directory. In Windows PowerShell 5.1 and Git Bash, the machine setup skips `mise activate` and relies on shims, which resolve versions per directory. Project `[env]` values do not load there; use `.envrc` for those in Git Bash.
 
 **Common runtimes:**
 

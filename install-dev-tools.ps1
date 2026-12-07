@@ -1,7 +1,7 @@
 ﻿# install-dev-tools.ps1
 # Configures a Windows developer machine for agent-assisted development.
 # Installs mise, installs tools from the repo's manifest, configures git,
-# installs repo-managed shell snippets, and optionally manages global agent template blocks.
+# wires repo-managed shell snippets into shell profiles, and optionally manages global agent template blocks.
 # Safe to run multiple times -- skips or preserves user-owned config when possible.
 #
 # Usage:
@@ -143,40 +143,6 @@ function Write-TextFile {
 
     Ensure-ParentDirectory -Path $Path
     [System.IO.File]::WriteAllText($Path, $Content, $Encoding)
-}
-
-function Add-NamedBlockIfMissing {
-    param(
-        [Parameter(Mandatory = $true)][string]$File,
-        [Parameter(Mandatory = $true)][string]$Marker,
-        [Parameter(Mandatory = $true)][string]$Content
-    )
-
-    try {
-        $state = Get-TextFileState -Path $File
-    } catch {
-        Write-Warn $_.Exception.Message
-        return "skipped"
-    }
-
-    if ($state.Content -match [regex]::Escape($Marker)) {
-        return "unchanged"
-    }
-
-    $normalizedContent = ($Content -replace "`r`n", "`n") -replace "`r", "`n"
-    if ($state.NewLine -ne "`n") {
-        $normalizedContent = $normalizedContent -replace "`n", $state.NewLine
-    }
-
-    $prefix = if ([string]::IsNullOrEmpty($state.Content)) { "" } else { $state.NewLine }
-    try {
-        Write-TextFile -Path $File -Content ($state.Content + $prefix + $normalizedContent) -Encoding $state.Encoding
-    } catch {
-        Write-Warn "Could not update text file '$File': $($_.Exception.Message)"
-        return "skipped"
-    }
-
-    return "inserted"
 }
 
 function Set-NamedBlock {
@@ -460,7 +426,6 @@ function Install-RequiredModule {
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$managedRoot = Join-Path $env:USERPROFILE ".ai-dev-setup"
 $repoManagedConfigDir = Join-Path $scriptDir "managed-config"
 $miseManagedFragmentName = "ai-dev-setup-tools.toml"
 $miseDataDir = Join-Path (Split-Path -Parent $scriptDir) ".mise"
@@ -468,8 +433,6 @@ $miseDataDir = Join-Path (Split-Path -Parent $scriptDir) ".mise"
 $managedPowerShellSource = Join-Path $repoManagedConfigDir "powershell\dev-tools-profile.ps1"
 $managedBashSource = Join-Path $repoManagedConfigDir "bash\dev-tools.bash"
 $managedMiseFragmentSource = Join-Path $scriptDir "mise.toml"
-$managedPowerShellTarget = Join-Path $managedRoot "powershell\dev-tools-profile.ps1"
-$managedBashTarget = Join-Path $managedRoot "bash\dev-tools.bash"
 $agentTemplateSource = Join-Path $scriptDir "agent-tools.md"
 $agentClaudeTemplateSource = Join-Path $scriptDir "agent-tools-claude.md"
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE ".codex" }
@@ -501,8 +464,7 @@ Write-Host "   * Global mise      -> install repo-owned fragment in ~\.config\mi
 Write-Host "   * MISE_DATA_DIR     -> $miseDataDir (endpoint protection allows binaries there)" -ForegroundColor White
 Write-Host "   * User PATH         -- add mise shims so tools work in all apps" -ForegroundColor White
 Write-Host "   * Git global config -- set delta defaults only when unset" -ForegroundColor White
-Write-Host "   * Managed snippets  -> %USERPROFILE%\\.ai-dev-setup" -ForegroundColor White
-Write-Host "   * PowerShell / bash -- add one include block that sources those snippets" -ForegroundColor White
+Write-Host "   * PowerShell / bash -- add one include block that sources the snippets in this repo" -ForegroundColor White
 Write-Host "   * Claude skills     -> ~/.claude/skills/ (fork-pr, ado-ticket)" -ForegroundColor White
 if ($InstallAgentTemplates) {
     Write-Host "   * Agent templates   -- manage ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md" -ForegroundColor White
@@ -680,10 +642,6 @@ if (Test-ModuleInstallPrerequisites) {
     Write-Warn "Skipping PowerShell module installation until prerequisites are available"
 }
 
-Write-Step "Installing managed shell snippets"
-Install-ManagedFile -Source $managedPowerShellSource -Destination $managedPowerShellTarget
-Install-ManagedFile -Source $managedBashSource -Destination $managedBashTarget
-
 Write-Step "Configuring PowerShell profiles"
 
 $policy = Get-CurrentUserExecutionPolicy
@@ -697,13 +655,16 @@ if ($null -eq $policy) {
     Write-Skip "ExecutionPolicy already allows profile scripts ($policy)"
 }
 
+# Profiles source the snippets from this repo: endpoint protection blocks scripts copied under the home directory.
+$includeStart = "# >>> ai-dev-setup: include >>>"
+$includeEnd = "# <<< ai-dev-setup: include <<<"
+$psSnippetPath = $managedPowerShellSource -replace "'", "''"
 $psIncludeBlock = @"
-# >>> ai-dev-setup: include >>>
-`$aiDevSetupProfile = Join-Path `$HOME ".ai-dev-setup\powershell\dev-tools-profile.ps1"
-if (Test-Path -LiteralPath `$aiDevSetupProfile) {
-    . `$aiDevSetupProfile
+$includeStart
+if (Test-Path -LiteralPath '$psSnippetPath') {
+    . '$psSnippetPath'
 }
-# <<< ai-dev-setup: include <<<
+$includeEnd
 "@
 
 $psHosts = @(
@@ -724,9 +685,10 @@ foreach ($psHost in $psHosts) {
     }
 
     $profilePath = $profilePath.Trim()
-    $profileResult = Add-NamedBlockIfMissing -File $profilePath -Marker ">>> ai-dev-setup: include >>>" -Content $psIncludeBlock
+    $profileResult = Set-NamedBlock -File $profilePath -StartMarker $includeStart -EndMarker $includeEnd -Content $psIncludeBlock
     switch ($profileResult) {
         "inserted"  { Write-Ok "$($psHost.Name) include block added" }
+        "updated"   { Write-Ok "$($psHost.Name) include block updated" }
         "unchanged" { Write-Skip "$($psHost.Name) include block already configured" }
         default     { Write-Skip "$($psHost.Name) include block skipped" }
     }
@@ -735,17 +697,20 @@ foreach ($psHost in $psHosts) {
 Write-Step "Configuring bash (.bashrc)"
 
 $bashrc = Join-Path $env:USERPROFILE ".bashrc"
+# Git Bash path form: C:\GitHub\x -> /c/GitHub/x
+$bashSnippetPath = "/" + $managedBashSource.Substring(0, 1).ToLowerInvariant() + $managedBashSource.Substring(2).Replace("\", "/")
 $bashIncludeBlock = @"
-# >>> ai-dev-setup: include >>>
-if [ -f "`$HOME/.ai-dev-setup/bash/dev-tools.bash" ]; then
-    . "`$HOME/.ai-dev-setup/bash/dev-tools.bash"
+$includeStart
+if [ -f "$bashSnippetPath" ]; then
+    . "$bashSnippetPath"
 fi
-# <<< ai-dev-setup: include <<<
+$includeEnd
 "@
 
-$bashResult = Add-NamedBlockIfMissing -File $bashrc -Marker ">>> ai-dev-setup: include >>>" -Content $bashIncludeBlock
+$bashResult = Set-NamedBlock -File $bashrc -StartMarker $includeStart -EndMarker $includeEnd -Content $bashIncludeBlock
 switch ($bashResult) {
     "inserted"  { Write-Ok "bash include block added" }
+    "updated"   { Write-Ok "bash include block updated" }
     "unchanged" { Write-Skip "bash include block already configured" }
     default     { Write-Skip "bash include block skipped" }
 }
@@ -819,5 +784,5 @@ if ($script:HadFailures) {
 }
 Write-Host " Open a new terminal window for all changes to take effect." -ForegroundColor Yellow
 Write-Host " Run 'gh auth login' if you haven't authenticated with GitHub." -ForegroundColor Yellow
-Write-Host " Managed shell files live under %USERPROFILE%\\.ai-dev-setup." -ForegroundColor Yellow
+Write-Host " Shell profiles source snippets from $repoManagedConfigDir; keep the repo at this path." -ForegroundColor Yellow
 Write-Host "---------------------------------------------`n" -ForegroundColor DarkGray

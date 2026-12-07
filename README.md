@@ -43,12 +43,11 @@ What the installer does globally:
 1. Installs `mise` if it is not already present.
 2. Installs the CLI tools declared in [mise.toml](mise.toml) under `C:\GitHub\.mise` (the User `MISE_DATA_DIR`), where endpoint protection allows them to run, and adds that folder's shims to the User `PATH`. Runs each tool once and warns about any that mise did not activate or that endpoint protection blocks.
 3. Installs a repo-owned global mise fragment under `~/.config/mise/conf.d`.
-4. Copies managed shell snippets to `%USERPROFILE%\.ai-dev-setup`.
-5. Adds one include block to PowerShell profiles and `~/.bashrc` so shell activation works automatically.
-6. Sets `delta` git defaults for any keys not already set.
-7. Installs the `PSReadLine` and `Terminal-Icons` PowerShell modules.
-8. Copies the skills `/fork-pr` and `/ado-ticket` to `~/.claude/skills/`.
-9. With `-InstallAgentTemplates`: manages blocks in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and adds allow and deny rules and the `CLAUDE_CODE_USE_POWERSHELL_TOOL` env key to `~/.claude/settings.json`.
+4. Adds one include block to PowerShell profiles and `~/.bashrc` that sources the shell snippets from this repo, so shell activation works automatically. Keep the repo at its install path.
+5. Sets `delta` git defaults for any keys not already set.
+6. Installs the `PSReadLine` and `Terminal-Icons` PowerShell modules.
+7. Copies the skills `/fork-pr` and `/ado-ticket` to `~/.claude/skills/`.
+8. With `-InstallAgentTemplates`: manages blocks in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and adds allow and deny rules and the `CLAUDE_CODE_USE_POWERSHELL_TOOL` env key to `~/.claude/settings.json`.
 
 After installation, open a new shell and verify:
 
@@ -97,7 +96,7 @@ See [project-setup.md](project-setup.md) for the fuller per-project template and
 | File | Purpose |
 |------|---------|
 | [mise.toml](mise.toml) | Canonical global tool manifest used by `mise install` in this repo |
-| [managed-config/](managed-config) | Repo-owned mise and shell snippets installed under user config directories |
+| [managed-config/](managed-config) | Shell snippets, Claude skills, and Claude settings rules |
 | [mise-setup.md](mise-setup.md) | Machine setup guide and verification steps |
 | [project-setup.md](project-setup.md) | What to add to each project repo |
 | [agent-tools-claude.md](agent-tools-claude.md) | Claude Code-specific template for global `CLAUDE.md` instructions |
@@ -163,8 +162,7 @@ All of the above applies when an AI agent is doing the work, but Claude Code and
 - This setup **does** install tools from the repo's [mise.toml](mise.toml).
 - This setup **does** set the User `MISE_DATA_DIR` to `C:\GitHub\.mise` and adds that folder's shims to the User `PATH`.
 - This setup **does** install a repo-owned global mise fragment under `~/.config/mise/conf.d`.
-- This setup **does** install repo-managed shell snippets under `%USERPROFILE%\.ai-dev-setup`.
-- This setup **does** add one include block to PowerShell profiles and `~/.bashrc`.
+- This setup **does** add one include block to PowerShell profiles and `~/.bashrc` and rewrites only that block.
 - This setup **does** copy skills into `~/.claude/skills/`, overwriting files with the same names.
 - This setup **does not** overwrite `~/.config/mise/config.toml`.
 - This setup **does not** overwrite user content in `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`; with `-InstallAgentTemplates`, it creates or updates only the repo-managed blocks.

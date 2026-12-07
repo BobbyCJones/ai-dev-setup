@@ -18,7 +18,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 | `install-dev-tools.ps1` | Idempotent installer (`-Yes`, `-InstallAgentTemplates`) |
 | `install-dev-tools.bat` | Double-click wrapper; always passes `-InstallAgentTemplates` |
 | `mise.toml` | Tool manifest; also installed as `~/.config/mise/conf.d/ai-dev-setup-tools.toml` |
-| `managed-config/powershell/`, `managed-config/bash/` | Shell snippets copied to `~/.ai-dev-setup/` |
+| `managed-config/powershell/`, `managed-config/bash/` | Shell snippets that profiles source from this repo |
 | `managed-config/claude/skills/` | Skills copied to `~/.claude/skills/` |
 | `managed-config/claude/settings-permissions.json` | Allow, deny, and env rules merged into `~/.claude/settings.json` |
 | `agent-tools-claude.md` | Source for the managed block in `~/.claude/CLAUDE.md` |
@@ -32,7 +32,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 3. Run every tool once. Warn about tools mise did not activate or that endpoint protection blocks.
 4. Set delta-related git config keys only when unset.
 5. Install `PSReadLine` and `Terminal-Icons`.
-6. Copy shell snippets and add one include block to each PowerShell profile and `~/.bashrc`.
+6. Write one include block to each PowerShell profile and `~/.bashrc` that sources the snippet from this repo. Endpoint protection blocks scripts copied under the home directory, and it allows them under `C:\GitHub`. Moving the repo breaks the include blocks until the installer runs again.
 7. With `-InstallAgentTemplates`: update the managed blocks in the two global agent files. Add missing permission rules and env keys to `~/.claude/settings.json`, and back up the file once.
 8. Copy `managed-config/claude/skills/*/` to `~/.claude/skills/`.
 
@@ -46,6 +46,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 - New skill folders under `managed-config/claude/skills/` deploy automatically.
 - Scripts run in Git Bash and PowerShell. WSL is not assumed.
 - The bash snippet skips `mise activate` under MSYS because it corrupts `PATH`; shims provide version switching there.
+- The PowerShell snippet does nothing in Windows PowerShell 5.1: mise activation needs PowerShell 7, and endpoint protection blocks 5.1's Terminal-Icons copy.
 - Run `shellcheck` on any shell script you change.
 
 ## Verification
