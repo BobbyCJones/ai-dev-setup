@@ -116,6 +116,14 @@ function Get-TextFileState {
         }
     }
 
+    # StreamReader reports a BOM-writing UTF-8 encoding even for files without a BOM. A BOM breaks
+    # ~/.bashrc, so keep the file's original choice.
+    if ($encoding -is [System.Text.UTF8Encoding]) {
+        $bytes = [System.IO.File]::ReadAllBytes($Path)
+        $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+        $encoding = [System.Text.UTF8Encoding]::new($hasBom)
+    }
+
     $newlineMatch = [regex]::Match($content, "`r`n|`n|`r")
     $newLine = if ($newlineMatch.Success) { $newlineMatch.Value } else { Get-PreferredNewLine -Path $Path }
 
@@ -199,7 +207,9 @@ function Set-NamedBlock {
             return "unchanged"
         }
 
-        $updated = $state.Content.Substring(0, $existingBlock.Index) + $normalizedContent + $state.Content.Substring($existingBlock.Index + $existingBlock.Length)
+        # Keep the line break the pattern consumed so a block in the middle of a file stays on its own lines.
+        $replacement = $normalizedContent + $existingBlock.Groups[1].Value
+        $updated = $state.Content.Substring(0, $existingBlock.Index) + $replacement + $state.Content.Substring($existingBlock.Index + $existingBlock.Length)
         try {
             Write-TextFile -Path $File -Content $updated -Encoding $state.Encoding
         } catch {
