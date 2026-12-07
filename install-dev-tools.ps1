@@ -468,7 +468,7 @@ Write-Host "   * PowerShell / bash -- add one include block that sources the sni
 Write-Host "   * Claude skills     -> ~/.claude/skills/ (fork-pr, ado-ticket)" -ForegroundColor White
 if ($InstallAgentTemplates) {
     Write-Host "   * Agent templates   -- manage ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md" -ForegroundColor White
-    Write-Host "   * Claude settings   -- merge allow/deny rules into ~/.claude/settings.json (denies grep/find and secret-file reads; adds read-only allows)" -ForegroundColor White
+    Write-Host "   * Claude settings   -- merge allow/deny rules into ~/.claude/settings.json (denies grep/find and secret-file reads; allows the agent tools)" -ForegroundColor White
 } else {
     Write-Host "   * Agent templates   -- no global agent files will be modified" -ForegroundColor White
 }

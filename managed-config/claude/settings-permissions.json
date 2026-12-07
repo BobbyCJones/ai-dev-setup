@@ -10,6 +10,7 @@
       "Bash(mise ls*)",
       "Bash(jq *)",
       "Bash(yq *)",
+      "Bash(mlr *)",
       "Bash(gh pr view*)",
       "Bash(gh pr list*)",
       "Bash(gh pr diff*)",
