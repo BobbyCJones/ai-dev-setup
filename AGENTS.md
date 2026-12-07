@@ -44,7 +44,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 - New files under `managed-config/claude/commands/` deploy automatically.
 - Scripts run in Git Bash and PowerShell. WSL is not assumed.
 - The bash snippet skips `mise activate` under MSYS because it corrupts `PATH`; shims provide version switching there.
-- Run `shellcheck` and `shfmt -w` on any shell script you change.
+- Run `shellcheck` on any shell script you change.
 
 ## Verification
 

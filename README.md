@@ -109,7 +109,7 @@ See [project-setup.md](project-setup.md) for the fuller per-project template and
 
 ## Installed Tools
 
-All tools are installed globally via [mise](https://mise.jdx.dev) and available in any terminal.
+All tools except direnv are installed globally via [mise](https://mise.jdx.dev) and available in any terminal.
 
 | Tool | Replaces | What it does |
 |------|----------|--------------|
@@ -119,21 +119,16 @@ All tools are installed globally via [mise](https://mise.jdx.dev) and available 
 | [yq](https://github.com/mikefarah/yq) | — | YAML, TOML, and XML — same query syntax as `jq` |
 | [gh](https://cli.github.com/) | `curl` to GitHub API | PRs, issues, CI status, releases — all GitHub operations |
 | [mlr](https://miller.readthedocs.io/) (miller) | `awk`/`cut` on CSV | CSV and TSV processing — same pipeline design as `jq` |
-| [sg](https://ast-grep.github.io/) (ast-grep) | `rg` for code patterns | Structural code search and replace using AST patterns, not text |
+| [ast-grep](https://ast-grep.github.io/) | `rg` for code patterns | Structural code search and replace using AST patterns, not text |
 | [shellcheck](https://www.shellcheck.net/) | — | Lints shell scripts; catches portability bugs and common mistakes |
-| [shfmt](https://github.com/mvdan/sh) | — | Formats shell scripts consistently |
 | [sqlcmd](https://github.com/microsoft/go-sqlcmd) | — | SQL Server and Azure SQL query runner |
-| [tlrc](https://github.com/tldr-pages/tlrc) | `man` | Short, example-driven command help (`tldr`) |
-| [bat](https://github.com/sharkdp/bat) | `cat` | File display with syntax highlighting and line numbers |
-| [eza](https://github.com/eza-community/eza) | `ls` | Directory listings with git status per file |
 | [fzf](https://github.com/junegunn/fzf) | — | Interactive fuzzy selection from any list |
-| [direnv](https://direnv.net/) | — | Project-scoped environment variables via `.envrc` |
-| [zoxide](https://github.com/ajeetdsouza/zoxide) | `cd` | Smarter directory jumping based on frecency |
+| [direnv](https://direnv.net/) | — | Project-scoped environment variables via `.envrc`. mise's build does not run on Windows; install with `winget install direnv.direnv`. |
 | [delta](https://github.com/dandavison/delta) | — | Syntax-highlighted git diffs |
 
 ## Why These Tools
 
-Most developer machines ship with `grep`, `find`, `cat`, and `ls`. The tools installed here are faster, safer, and composable — and make a measurable difference when working with an AI agent.
+Most developer machines ship with `grep` and `find`. The tools installed here are faster, safer, and composable — and make a measurable difference when working with an AI agent.
 
 **Search that stays out of your way**
 
@@ -145,11 +140,11 @@ Config files, API responses, and log output are almost always JSON, YAML, TOML, 
 
 **Code changes that are precise, not approximate**
 
-`sg` (ast-grep) understands code syntax, not just text. When you need to find every call to a function, rename a method across a codebase, or locate all imports of a module, text search produces false positives. `sg` matches the AST — it finds exactly what you mean regardless of whitespace or formatting differences.
+`ast-grep` understands code syntax, not just text. When you need to find every call to a function, rename a method across a codebase, or locate all imports of a module, text search produces false positives. `ast-grep` matches the AST — it finds exactly what you mean regardless of whitespace or formatting differences.
 
 **Shell scripts that don't come back to haunt you**
 
-`shellcheck` catches portability bugs, quoting mistakes, and common errors that only surface on a different OS or shell version. `shfmt` formats scripts consistently. Running both before committing a script costs seconds and prevents the kind of subtle breakage that costs hours.
+`shellcheck` catches portability bugs, quoting mistakes, and common errors that only surface on a different OS or shell version. Running it before committing a script costs seconds and prevents the kind of subtle breakage that costs hours.
 
 **GitHub without the browser**
 
@@ -157,7 +152,7 @@ Config files, API responses, and log output are almost always JSON, YAML, TOML, 
 
 **Better diffs, less friction**
 
-`delta` replaces the default git diff output with syntax-highlighted, side-by-side diffs. Code review in the terminal becomes readable. `bat` does the same for individual files — syntax highlighting and line numbers everywhere `cat` used to be plain text.
+`delta` replaces the default git diff output with syntax-highlighted, side-by-side diffs. Code review in the terminal becomes readable.
 
 **For AI agents specifically**
 

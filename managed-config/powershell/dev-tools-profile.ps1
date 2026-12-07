@@ -9,7 +9,3 @@ if (Get-Command mise -ErrorAction SilentlyContinue) {
 if (Get-Module -ListAvailable -Name Terminal-Icons) {
     Import-Module Terminal-Icons
 }
-
-if (Get-Command zoxide -ErrorAction SilentlyContinue) {
-    Invoke-Expression (& { zoxide init powershell | Out-String })
-}

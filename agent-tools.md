@@ -4,12 +4,12 @@ These tools are installed globally via mise. Use them instead of POSIX defaults.
 
 ## Preferred CLI tools
 
-- Search / discovery (respect `.gitignore`): `rg` (over `grep`), `fd` (over `find`), `sg` (ast-grep) for structural code search when text search is too broad
+- Search / discovery (respect `.gitignore`): `rg` (over `grep`), `fd` (over `find`), `ast-grep` for structural code search when text search is too broad
 - Structured data: `jq` (JSON), `yq` (YAML/TOML/XML), `mlr` (CSV/TSV) — don't parse with `grep`/`sed`/`awk`
 - GitHub: `gh` for PRs, issues, CI, releases (over raw `git` or `curl`)
 - SQL Server / Azure SQL: `sqlcmd` (`-Q` ad-hoc, `-i` script files)
 - HTTP / API testing: `curl`
-- Shell scripts: `shellcheck` (resolve warnings or document intentional suppressions), `shfmt -w` (format)
+- Shell scripts: `shellcheck` (resolve warnings or document intentional suppressions)
 - `direnv` — do **not** modify `.envrc` without explicit instruction
 
 ## Inspecting unfamiliar .NET assembly APIs

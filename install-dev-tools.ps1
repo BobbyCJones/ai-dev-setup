@@ -457,15 +457,10 @@ Write-Host "   * ripgrep, fd       -- fast file and content search" -ForegroundC
 Write-Host "   * jq, yq, mlr       -- JSON, YAML, and CSV processors" -ForegroundColor White
 Write-Host "   * gh                -- GitHub CLI" -ForegroundColor White
 Write-Host "   * sqlcmd            -- SQL Server / Azure SQL query runner" -ForegroundColor White
-Write-Host "   * sg (ast-grep)     -- structural code search and replace" -ForegroundColor White
-Write-Host "   * shellcheck, shfmt -- shell script linting and formatting" -ForegroundColor White
-Write-Host "   * bat               -- syntax-highlighted file viewer (cat replacement)" -ForegroundColor White
+Write-Host "   * ast-grep          -- structural code search and replace" -ForegroundColor White
+Write-Host "   * shellcheck        -- shell script linting" -ForegroundColor White
 Write-Host "   * delta             -- syntax-highlighted diff viewer" -ForegroundColor White
 Write-Host "   * fzf               -- fuzzy finder" -ForegroundColor White
-Write-Host "   * zoxide            -- smarter cd command" -ForegroundColor White
-Write-Host "   * eza               -- modern file listing (ls replacement)" -ForegroundColor White
-Write-Host "   * tlrc              -- community-maintained command cheat sheets" -ForegroundColor White
-Write-Host "   * direnv            -- per-directory environment variables" -ForegroundColor White
 Write-Host ""
 Write-Host " CONFIGURE" -ForegroundColor Yellow
 Write-Host "   * Global mise      -> install repo-owned fragment in %APPDATA%\\mise\\conf.d" -ForegroundColor White
