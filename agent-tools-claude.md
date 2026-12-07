@@ -24,7 +24,7 @@ Bash treats backslashes as escapes: `C:\GitHub\foo` becomes `C:GitHubfoo`, and f
 
 ## Where to run scripts
 
-Build, test, and run scripts only under `C:\GitHub`, worktrees included. Never use the Claude session scratchpad (`AppData\Local\Temp\claude\...`), even when the harness names it for temp files. ThreatLocker blocked scripts and built test binaries there, and the user confirmed that `C:\GitHub` runs. Put throwaway scripts and scratch builds in `C:\GitHub\.scratch`.
+Build, test, and run scripts only under `C:\GitHub`, worktrees included. Endpoint protection blocks scripts and built binaries outside approved folders, including the Claude session scratchpad (`AppData\Local\Temp\claude\...`). Never use it, even when the harness names it for temp files. Put throwaway scripts and scratch builds in `C:\GitHub\.scratch`.
 
 ## Context budget
 

@@ -18,7 +18,7 @@ Don't use `Assembly.LoadFrom`, `Add-Type`, or throwaway `dotnet run` probes to r
 
 ## Where to run scripts
 
-Build, test, and run scripts only under `C:\GitHub`, worktrees included. Never use an agent's temp or scratch directory (for example `AppData\Local\Temp\...`), even when the tool names it for temp files. ThreatLocker blocked scripts and built test binaries under `AppData\Local\Temp\claude\...`, and the user confirmed that `C:\GitHub` runs. Put throwaway scripts and scratch builds in `C:\GitHub\.scratch`.
+Build, test, and run scripts only under `C:\GitHub`, worktrees included. Endpoint protection blocks scripts and built binaries outside approved folders, including agent temp and scratch directories (for example `AppData\Local\Temp\...`). Never use them, even when the tool names them for temp files. Put throwaway scripts and scratch builds in `C:\GitHub\.scratch`.
 
 ## Context budget
 
@@ -53,7 +53,7 @@ Apply to all documentation and agent instruction files:
 
 **Commits.** Subject describes the change. Add a body only when context isn't obvious from the diff. One commit per logical change — don't bundle unrelated cleanups, refactors, or docs into a feature commit. If staging is mixed, split before committing. Stage explicit paths or hunks; avoid `git add .` unless the working tree contains only that commit's concern.
 
-**Fork -> upstream PRs.** When the repo has a separate upstream remote (e.g., `Upstream-DWH`):
+**Fork -> upstream PRs.** When the repo has a separate upstream remote (for example `upstream`):
 1. Resolve the upstream repository as `OWNER/REPO`; `gh --repo` does not accept git remote names:
    `gh repo view <upstream-owner>/<upstream-repo> --json defaultBranchRef --jq '.defaultBranchRef.name'`
 2. Push to origin, then create the PR targeting upstream. Always quote `--head` because branch names with `#` or other shell metacharacters can be parsed incorrectly:
