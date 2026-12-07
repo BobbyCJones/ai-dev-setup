@@ -19,7 +19,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 | `install-dev-tools.bat` | Double-click wrapper; always passes `-InstallAgentTemplates` |
 | `mise.toml` | Tool manifest; also installed as `%APPDATA%\mise\conf.d\ai-dev-setup-tools.toml` |
 | `managed-config/powershell/`, `managed-config/bash/` | Shell snippets copied to `~/.ai-dev-setup/` |
-| `managed-config/claude/commands/` | Slash commands copied to `~/.claude/commands/` |
+| `managed-config/claude/skills/` | Skills copied to `~/.claude/skills/` |
 | `managed-config/claude/settings-permissions.json` | Allow and deny rules merged into `~/.claude/settings.json` |
 | `agent-tools-claude.md` | Source for the managed block in `~/.claude/CLAUDE.md` |
 | `agent-tools.md` | Source for the managed block in `~/.codex/AGENTS.md` |
@@ -33,7 +33,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 4. Install `PSReadLine` and `Terminal-Icons`.
 5. Copy shell snippets and add one include block to each PowerShell profile and `~/.bashrc`.
 6. With `-InstallAgentTemplates`: update the managed blocks in the two global agent files and merge permission rules.
-7. Copy `managed-config/claude/commands/*.md` to `~/.claude/commands/`.
+7. Copy `managed-config/claude/skills/*/` to `~/.claude/skills/`.
 
 ## Maintenance Rules
 
@@ -41,7 +41,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 - Template changes reach machines only after re-running the installer with `-InstallAgentTemplates`.
 - The installer replaces content between its marker comments. Never document edits to text inside a managed block as durable.
 - New tools go in `mise.toml`, the installer banner, the README tool table, and an allow rule in `settings-permissions.json` when agents should run them unprompted.
-- New files under `managed-config/claude/commands/` deploy automatically.
+- New skill folders under `managed-config/claude/skills/` deploy automatically.
 - Scripts run in Git Bash and PowerShell. WSL is not assumed.
 - The bash snippet skips `mise activate` under MSYS because it corrupts `PATH`; shims provide version switching there.
 - Run `shellcheck` on any shell script you change.

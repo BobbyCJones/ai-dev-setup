@@ -468,7 +468,7 @@ Write-Host "   * User PATH         -- add mise shims so tools work in all apps" 
 Write-Host "   * Git global config -- set delta defaults only when unset" -ForegroundColor White
 Write-Host "   * Managed snippets  -> %USERPROFILE%\\.ai-dev-setup" -ForegroundColor White
 Write-Host "   * PowerShell / bash -- add one include block that sources those snippets" -ForegroundColor White
-Write-Host "   * Claude commands   -> ~/.claude/commands/ (fork-pr, ado-ticket)" -ForegroundColor White
+Write-Host "   * Claude skills     -> ~/.claude/skills/ (fork-pr, ado-ticket)" -ForegroundColor White
 if ($InstallAgentTemplates) {
     Write-Host "   * Agent templates   -- manage ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md" -ForegroundColor White
     Write-Host "   * Claude settings   -- merge allow/deny rules into ~/.claude/settings.json (denies grep/find; forces rg/fd)" -ForegroundColor White
@@ -702,20 +702,19 @@ $agentTemplateContent
     Merge-ClaudeSettingsPermissions -SettingsPath $claudeSettingsPath -FragmentPath $claudeSettingsPermissionsSource
 }
 
-Write-Step "Installing Claude commands"
+Write-Step "Installing Claude skills"
 
-$skillSourceDir = Join-Path $scriptDir "managed-config\claude\commands"
-$skillDestDir = Join-Path $env:USERPROFILE ".claude\commands"
+$skillSourceDir = Join-Path $scriptDir "managed-config\claude\skills"
+$skillDestDir = Join-Path $env:USERPROFILE ".claude\skills"
 
 if (-not (Test-Path -LiteralPath $skillSourceDir)) {
     Write-Skip "no skills found at $skillSourceDir"
 } else {
-    $skillFiles = @(Get-ChildItem -LiteralPath $skillSourceDir -Filter "*.md")
-    if ($skillFiles.Count -eq 0) {
-        Write-Skip "no .md files in $skillSourceDir"
-    } else {
-        foreach ($skillFile in $skillFiles) {
-            Install-ManagedFile -Source $skillFile.FullName -Destination (Join-Path $skillDestDir $skillFile.Name)
+    $skillDirs = @(Get-ChildItem -LiteralPath $skillSourceDir -Directory)
+    foreach ($skillDir in $skillDirs) {
+        foreach ($file in Get-ChildItem -LiteralPath $skillDir.FullName -File -Recurse) {
+            $relative = $file.FullName.Substring($skillSourceDir.Length).TrimStart("\")
+            Install-ManagedFile -Source $file.FullName -Destination (Join-Path $skillDestDir $relative)
         }
     }
 }

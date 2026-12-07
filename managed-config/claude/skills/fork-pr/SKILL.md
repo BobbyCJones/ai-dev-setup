@@ -1,4 +1,5 @@
 ---
+name: fork-pr
 description: Create a pull request from a fork to an upstream GitHub repository
 allowed-tools: [Bash]
 ---

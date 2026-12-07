@@ -75,7 +75,7 @@ claude mcp add azure-devops -- npx -y @azure-devops/mcp <your-org>
 
 The server signs you in with a Microsoft account on first use. Verify with `claude mcp list`.
 
-The GitHub MCP is optional. When configured, agents use it for interactive GitHub browsing. Scripts and slash commands use `gh`.
+The GitHub MCP is optional. When configured, agents use it for interactive GitHub browsing. Scripts and skills use `gh`.
 
 ### 6. Verify
 

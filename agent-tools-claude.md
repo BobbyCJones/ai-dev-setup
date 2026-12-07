@@ -7,7 +7,7 @@ These tools are installed globally via mise. Use them to extend Claude Code's bu
 - Shell search: `rg` (over `grep`), `fd` (over `find`) — use in Bash commands and scripts; prefer built-in Grep/Glob tools for agent file operations. Bash denies `grep` and `find` outright.
 - Structural code search: `ast-grep` when text search is too broad
 - Structured data: `jq` (JSON), `yq` (YAML/TOML/XML), `mlr` (CSV/TSV) — don't parse with `grep`/`sed`/`awk`
-- GitHub: `gh` for PRs, issues, CI, releases (over raw `git` or `curl`); when a GitHub MCP is configured, use it for interactive browsing, searching, or reading GitHub resources; `gh` remains the standard for scripts and slash commands
+- GitHub: `gh` for PRs, issues, CI, releases (over raw `git` or `curl`); when a GitHub MCP is configured, use it for interactive browsing, searching, or reading GitHub resources; `gh` remains the standard for scripts and skills
 - Azure DevOps: use the ADO MCP (`mcp__azure-devops__*`) for work item lookups, PR review, pipeline status, and general ADO operations; use `/ado-ticket` for the full create-and-link workflow
 - SQL Server / Azure SQL: `sqlcmd` (`-Q` ad-hoc, `-i` script files)
 - HTTP / API testing: `curl`
