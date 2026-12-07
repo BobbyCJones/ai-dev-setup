@@ -20,7 +20,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 | `mise.toml` | Tool manifest; also installed as `%APPDATA%\mise\conf.d\ai-dev-setup-tools.toml` |
 | `managed-config/powershell/`, `managed-config/bash/` | Shell snippets copied to `~/.ai-dev-setup/` |
 | `managed-config/claude/skills/` | Skills copied to `~/.claude/skills/` |
-| `managed-config/claude/settings-permissions.json` | Allow and deny rules merged into `~/.claude/settings.json` |
+| `managed-config/claude/settings-permissions.json` | Allow, deny, and env rules merged into `~/.claude/settings.json` |
 | `agent-tools-claude.md` | Source for the managed block in `~/.claude/CLAUDE.md` |
 | `agent-tools.md` | Source for the managed block in `~/.codex/AGENTS.md` |
 | `agent-runtime-test.md` | Prompt an agent runs to verify tools and instruction files |
@@ -32,7 +32,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 3. Set delta-related git config keys only when unset.
 4. Install `PSReadLine` and `Terminal-Icons`.
 5. Copy shell snippets and add one include block to each PowerShell profile and `~/.bashrc`.
-6. With `-InstallAgentTemplates`: update the managed blocks in the two global agent files and merge permission rules.
+6. With `-InstallAgentTemplates`: update the managed blocks in the two global agent files. Add missing permission rules and env keys to `~/.claude/settings.json`, and back up the file once.
 7. Copy `managed-config/claude/skills/*/` to `~/.claude/skills/`.
 
 ## Maintenance Rules
@@ -40,6 +40,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 - The two `agent-tools*.md` templates share most content. Change shared sections in both; keep Claude-only (MCP, `/ado-ticket`, `/fork-pr`) and Codex-only (inline fork-PR steps) sections in their own file.
 - Template changes reach machines only after re-running the installer with `-InstallAgentTemplates`.
 - The installer replaces content between its marker comments. Never document edits to text inside a managed block as durable.
+- The settings merge only adds rules. When you stop shipping a rule, also delete it from `~/.claude/settings.json` by hand.
 - New tools go in `mise.toml`, the installer banner, the README tool table, and an allow rule in `settings-permissions.json` when agents should run them unprompted.
 - New skill folders under `managed-config/claude/skills/` deploy automatically.
 - Scripts run in Git Bash and PowerShell. WSL is not assumed.

@@ -259,7 +259,9 @@ function Merge-ClaudeSettingsPermissions {
         return
     }
 
-    $fragment = (Get-Content -LiteralPath $FragmentPath -Raw | ConvertFrom-Json).permissions
+    $fragmentRoot = Get-Content -LiteralPath $FragmentPath -Raw | ConvertFrom-Json
+    $fragment = $fragmentRoot.permissions
+    $fragmentEnv = if ($fragmentRoot.PSObject.Properties.Name -contains "env") { $fragmentRoot.env } else { $null }
 
     Ensure-FileExists -Path $SettingsPath
     $raw = (Get-TextFileState -Path $SettingsPath).Content
@@ -279,35 +281,56 @@ function Merge-ClaudeSettingsPermissions {
         $settings | Add-Member -MemberType NoteProperty -Name "permissions" -Value ([pscustomobject]@{})
     }
 
-    $added = @()
+    $changes = @()
     foreach ($kind in @("allow", "deny")) {
         $rules = @($fragment.$kind)
         if ($settings.permissions.PSObject.Properties.Name -notcontains $kind) {
             $settings.permissions | Add-Member -MemberType NoteProperty -Name $kind -Value @()
         }
         $existing = @($settings.permissions.$kind)
+
         foreach ($rule in $rules) {
             if ($existing -notcontains $rule) {
                 $existing += $rule
-                $added += "$kind`: $rule"
+                $changes += "added ${kind}: $rule"
             }
         }
         $settings.permissions.$kind = $existing
     }
 
-    if ($added.Count -eq 0) {
+    # Env keys are added when absent. A different existing value is the user's choice and stays.
+    if ($null -ne $fragmentEnv) {
+        if ($settings.PSObject.Properties.Name -notcontains "env" -or $null -eq $settings.env) {
+            $settings | Add-Member -MemberType NoteProperty -Name "env" -Value ([pscustomobject]@{}) -Force
+        }
+        foreach ($property in $fragmentEnv.PSObject.Properties) {
+            if ($settings.env.PSObject.Properties.Name -notcontains $property.Name) {
+                $settings.env | Add-Member -MemberType NoteProperty -Name $property.Name -Value $property.Value
+                $changes += "added env: $($property.Name)=$($property.Value)"
+            } elseif ($settings.env.($property.Name) -ne $property.Value) {
+                Write-Warn "settings.json env $($property.Name) is '$($settings.env.($property.Name))'; leaving it unchanged (wanted '$($property.Value)')"
+            }
+        }
+    }
+
+    if ($changes.Count -eq 0) {
         Write-Skip "Claude settings.json permission rules already current"
         return
     }
 
     $json = $settings | ConvertTo-Json -Depth 20
     try {
+        $backupPath = "$SettingsPath.bak-ai-dev-setup"
+        if ((Get-Item -LiteralPath $SettingsPath).Length -gt 0 -and -not (Test-Path -LiteralPath $backupPath)) {
+            Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
+            Write-Ok "settings.json backed up -> $backupPath"
+        }
         Write-TextFile -Path $SettingsPath -Content $json -Encoding ([System.Text.UTF8Encoding]::new($false))
     } catch {
         Write-Fail "Could not update '$SettingsPath': $($_.Exception.Message)"
         return
     }
-    Write-Ok "Claude settings.json permission rules added: $($added -join ', ')"
+    Write-Ok "Claude settings.json updated: $($changes -join '; ')"
 }
 
 function Get-GitConfigValue {
@@ -471,7 +494,7 @@ Write-Host "   * PowerShell / bash -- add one include block that sources those s
 Write-Host "   * Claude skills     -> ~/.claude/skills/ (fork-pr, ado-ticket)" -ForegroundColor White
 if ($InstallAgentTemplates) {
     Write-Host "   * Agent templates   -- manage ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md" -ForegroundColor White
-    Write-Host "   * Claude settings   -- merge allow/deny rules into ~/.claude/settings.json (denies grep/find; forces rg/fd)" -ForegroundColor White
+    Write-Host "   * Claude settings   -- merge allow/deny rules into ~/.claude/settings.json (denies grep/find and secret-file reads; adds read-only allows)" -ForegroundColor White
 } else {
     Write-Host "   * Agent templates   -- no global agent files will be modified" -ForegroundColor White
 }

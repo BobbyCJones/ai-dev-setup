@@ -48,7 +48,7 @@ What the installer does globally:
 6. Sets `delta` git defaults for any keys not already set.
 7. Installs the `PSReadLine` and `Terminal-Icons` PowerShell modules.
 8. Copies the skills `/fork-pr` and `/ado-ticket` to `~/.claude/skills/`.
-9. With `-InstallAgentTemplates`: manages blocks in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and merges allow and deny rules into `~/.claude/settings.json`.
+9. With `-InstallAgentTemplates`: manages blocks in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and adds allow and deny rules and the `CLAUDE_CODE_USE_POWERSHELL_TOOL` env key to `~/.claude/settings.json`.
 
 After installation, open a new shell and verify:
 
@@ -103,7 +103,7 @@ See [project-setup.md](project-setup.md) for the fuller per-project template and
 | [agent-tools-claude.md](agent-tools-claude.md) | Claude Code-specific template for global `CLAUDE.md` instructions |
 | [agent-tools.md](agent-tools.md) | Codex/generic CLI template for global `~/.codex/AGENTS.md` instructions |
 | [managed-config/claude/skills/](managed-config/claude/skills) | `/fork-pr` and `/ado-ticket` skills |
-| [managed-config/claude/settings-permissions.json](managed-config/claude/settings-permissions.json) | Allow and deny rules merged into `~/.claude/settings.json` |
+| [managed-config/claude/settings-permissions.json](managed-config/claude/settings-permissions.json) | Allow, deny, and env rules merged into `~/.claude/settings.json` |
 | [agent-runtime-test.md](agent-runtime-test.md) | Prompt that verifies agents see the tools and instructions |
 | [AGENTS.md](AGENTS.md) | Maintenance guide for this repo |
 
@@ -167,7 +167,7 @@ All of the above applies when an AI agent is doing the work, but Claude Code and
 - This setup **does** copy skills into `~/.claude/skills/`, overwriting files with the same names.
 - This setup **does not** overwrite `%APPDATA%\mise\config.toml`.
 - This setup **does not** overwrite user content in `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`; with `-InstallAgentTemplates`, it creates or updates only the repo-managed blocks.
-- With `-InstallAgentTemplates`, this setup merges allow rules for the installed tools and deny rules for `grep` and `find` into `~/.claude/settings.json`, preserving all other existing permissions.
+- With `-InstallAgentTemplates`, this setup edits `~/.claude/settings.json`: it adds the allow and deny rules and one env key from [settings-permissions.json](managed-config/claude/settings-permissions.json). It never removes a rule, and it backs the file up once as `settings.json.bak-ai-dev-setup`.
 
 ## Re-running
 
