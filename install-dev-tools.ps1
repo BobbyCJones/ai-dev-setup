@@ -169,7 +169,7 @@ function Set-NamedBlock {
     $existingBlock = [regex]::Match($state.Content, $blockPattern)
 
     if ($existingBlock.Success) {
-        if ($existingBlock.Value.Trim() -eq $normalizedContent.Trim()) {
+        if ($existingBlock.Value.Trim() -ceq $normalizedContent.Trim()) {
             return "unchanged"
         }
 
