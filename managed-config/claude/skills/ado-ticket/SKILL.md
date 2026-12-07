@@ -1,4 +1,6 @@
 ---
+name: ado-ticket
+argument-hint: "<parent-work-item-id>"
 description: Create an Azure DevOps child work item under an existing parent work item
 allowed-tools: [mcp__azure-devops__wit_work_item, mcp__azure-devops__wit_work_item_write, mcp__azure-devops__wit_work_item_link_write, Bash]
 ---

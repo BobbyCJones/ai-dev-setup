@@ -1,10 +1,10 @@
 # Machine Setup
 
-Installs universal CLI tools via [mise](https://mise.jdx.dev), configures git defaults conservatively, installs a repo-owned global mise fragment, installs repo-managed shell snippets, and optionally creates starter agent config files. Run once per machine.
+Installs universal CLI tools via [mise](https://mise.jdx.dev), configures git defaults conservatively, installs a repo-owned global mise fragment, wires repo-managed shell snippets into shell profiles, and optionally creates starter agent config files. Run once per machine.
 
 ## Overview
 
-[mise](https://mise.jdx.dev) is a polyglot tool version manager. This repo uses a local [mise.toml](mise.toml) as the canonical tool manifest. The setup script installs a repo-owned fragment at `%APPDATA%\mise\conf.d\ai-dev-setup-tools.toml`, which makes those tools active everywhere without taking ownership of your main global `%APPDATA%\mise\config.toml`.
+[mise](https://mise.jdx.dev) is a polyglot tool version manager. This repo uses a local [mise.toml](mise.toml) as the canonical tool manifest. The setup script installs a repo-owned fragment at `~/.config/mise/conf.d/ai-dev-setup-tools.toml`, which makes those tools active everywhere without taking ownership of your main global `~/.config/mise/config.toml`.
 
 Repo-managed sources:
 
@@ -12,7 +12,7 @@ Repo-managed sources:
 - PowerShell snippet source: [managed-config/powershell/dev-tools-profile.ps1](managed-config/powershell/dev-tools-profile.ps1)
 - Bash snippet source: [managed-config/bash/dev-tools.bash](managed-config/bash/dev-tools.bash)
 
-The installer copies those files to `~/.ai-dev-setup/` and adds a single include block to each shell profile. That keeps the repo-owned behavior isolated from the rest of your personal config.
+The installer adds a single include block to each shell profile that sources the snippet from this repo. That keeps the repo-owned behavior isolated from the rest of your personal config. Keep the repo at its install path, or re-run the installer after moving it.
 
 ## Agent-Assisted Setup
 
@@ -75,7 +75,7 @@ claude mcp add azure-devops -- npx -y @azure-devops/mcp <your-org>
 
 The server signs you in with a Microsoft account on first use. Verify with `claude mcp list`.
 
-The GitHub MCP is optional. When configured, agents use it for interactive GitHub browsing. Scripts and slash commands use `gh`.
+The GitHub MCP is optional. When configured, agents use it for interactive GitHub browsing. Scripts and skills use `gh`.
 
 ### 6. Verify
 
@@ -89,8 +89,7 @@ gh auth status
 ### 7. Inspect the managed files
 
 ```powershell
-Get-ChildItem $HOME\.ai-dev-setup -Recurse
-Get-ChildItem $env:APPDATA\mise\conf.d
+Get-ChildItem $HOME\.config\mise\conf.d
 ```
 
 ## Reference

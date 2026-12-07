@@ -5,13 +5,13 @@ These tools are installed globally via mise. Use them to extend Claude Code's bu
 ## Preferred CLI tools
 
 - Shell search: `rg` (over `grep`), `fd` (over `find`) — use in Bash commands and scripts; prefer built-in Grep/Glob tools for agent file operations. Bash denies `grep` and `find` outright.
-- Structural code search: `sg` (ast-grep) when text search is too broad
+- Structural code search: `ast-grep` when text search is too broad
 - Structured data: `jq` (JSON), `yq` (YAML/TOML/XML), `mlr` (CSV/TSV) — don't parse with `grep`/`sed`/`awk`
-- GitHub: `gh` for PRs, issues, CI, releases (over raw `git` or `curl`); when a GitHub MCP is configured, use it for interactive browsing, searching, or reading GitHub resources; `gh` remains the standard for scripts and slash commands
+- GitHub: `gh` for PRs, issues, CI, releases (over raw `git` or `curl`); when a GitHub MCP is configured, use it for interactive browsing, searching, or reading GitHub resources; `gh` remains the standard for scripts and skills
 - Azure DevOps: use the ADO MCP (`mcp__azure-devops__*`) for work item lookups, PR review, pipeline status, and general ADO operations; use `/ado-ticket` for the full create-and-link workflow
 - SQL Server / Azure SQL: `sqlcmd` (`-Q` ad-hoc, `-i` script files)
 - HTTP / API testing: `curl`
-- Shell scripts: `shellcheck` (resolve warnings or document intentional suppressions), `shfmt -w` (format)
+- Shell scripts: `shellcheck` (resolve warnings or document intentional suppressions)
 - `direnv` — do **not** modify `.envrc` without explicit instruction
 
 ## Inspecting unfamiliar .NET assembly APIs
@@ -24,7 +24,7 @@ Bash treats backslashes as escapes: `C:\GitHub\foo` becomes `C:GitHubfoo`, and f
 
 ## Where to run scripts
 
-Build, test, and run scripts only under `C:\GitHub`, worktrees included. Never use the Claude session scratchpad (`AppData\Local\Temp\claude\...`), even when the harness names it for temp files. ThreatLocker blocked scripts and built test binaries there, and the user confirmed that `C:\GitHub` runs. Put throwaway scripts and scratch builds in `C:\GitHub\.scratch`.
+Build, test, and run scripts only under `C:\GitHub`, worktrees included. Endpoint protection blocks scripts and built binaries outside approved folders, including the Claude session scratchpad (`AppData\Local\Temp\claude\...`). Never use it, even when the harness names it for temp files. Put throwaway scripts and scratch builds in `C:\GitHub\.scratch`.
 
 ## Context budget
 

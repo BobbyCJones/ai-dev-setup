@@ -41,14 +41,13 @@ See [mise-setup.md](mise-setup.md) for the detailed walkthrough and verification
 What the installer does globally:
 
 1. Installs `mise` if it is not already present.
-2. Installs the CLI tools declared in [mise.toml](mise.toml) so they are available in any terminal, and adds the mise shims directory to the User `PATH`.
-3. Installs a repo-owned global mise fragment under `%APPDATA%\mise\conf.d`.
-4. Copies managed shell snippets to `%USERPROFILE%\.ai-dev-setup`.
-5. Adds one include block to PowerShell profiles and `~/.bashrc` so shell activation works automatically.
-6. Sets `delta` git defaults for any keys not already set.
-7. Installs the `PSReadLine` and `Terminal-Icons` PowerShell modules.
-8. Copies the slash commands `/fork-pr` and `/ado-ticket` to `~/.claude/commands/`.
-9. With `-InstallAgentTemplates`: manages blocks in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and merges allow and deny rules into `~/.claude/settings.json`.
+2. Installs the CLI tools declared in [mise.toml](mise.toml) under `C:\GitHub\.mise` (the User `MISE_DATA_DIR`), where endpoint protection allows them to run, and adds that folder's shims to the User `PATH`. Runs each tool once and warns about any that mise did not activate or that endpoint protection blocks.
+3. Installs a repo-owned global mise fragment under `~/.config/mise/conf.d`.
+4. Adds one include block to PowerShell profiles and `~/.bashrc` that sources the shell snippets from this repo, so shell activation works automatically. Keep the repo at its install path.
+5. Sets `delta` git defaults for any keys not already set.
+6. Installs the `PSReadLine` and `Terminal-Icons` PowerShell modules.
+7. Copies the skills `/fork-pr` and `/ado-ticket` to `~/.claude/skills/`.
+8. With `-InstallAgentTemplates`: manages blocks in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and adds allow and deny rules and the `CLAUDE_CODE_USE_POWERSHELL_TOOL` env key to `~/.claude/settings.json`.
 
 After installation, open a new shell and verify:
 
@@ -97,19 +96,19 @@ See [project-setup.md](project-setup.md) for the fuller per-project template and
 | File | Purpose |
 |------|---------|
 | [mise.toml](mise.toml) | Canonical global tool manifest used by `mise install` in this repo |
-| [managed-config/](managed-config) | Repo-owned mise and shell snippets installed under user config directories |
+| [managed-config/](managed-config) | Shell snippets, Claude skills, and Claude settings rules |
 | [mise-setup.md](mise-setup.md) | Machine setup guide and verification steps |
 | [project-setup.md](project-setup.md) | What to add to each project repo |
 | [agent-tools-claude.md](agent-tools-claude.md) | Claude Code-specific template for global `CLAUDE.md` instructions |
 | [agent-tools.md](agent-tools.md) | Codex/generic CLI template for global `~/.codex/AGENTS.md` instructions |
-| [managed-config/claude/commands/](managed-config/claude/commands) | `/fork-pr` and `/ado-ticket` slash commands |
-| [managed-config/claude/settings-permissions.json](managed-config/claude/settings-permissions.json) | Allow and deny rules merged into `~/.claude/settings.json` |
+| [managed-config/claude/skills/](managed-config/claude/skills) | `/fork-pr` and `/ado-ticket` skills |
+| [managed-config/claude/settings-permissions.json](managed-config/claude/settings-permissions.json) | Allow, deny, and env rules merged into `~/.claude/settings.json` |
 | [agent-runtime-test.md](agent-runtime-test.md) | Prompt that verifies agents see the tools and instructions |
 | [AGENTS.md](AGENTS.md) | Maintenance guide for this repo |
 
 ## Installed Tools
 
-All tools are installed globally via [mise](https://mise.jdx.dev) and available in any terminal.
+All tools except direnv are installed globally via [mise](https://mise.jdx.dev) and available in any terminal.
 
 | Tool | Replaces | What it does |
 |------|----------|--------------|
@@ -119,21 +118,16 @@ All tools are installed globally via [mise](https://mise.jdx.dev) and available 
 | [yq](https://github.com/mikefarah/yq) | — | YAML, TOML, and XML — same query syntax as `jq` |
 | [gh](https://cli.github.com/) | `curl` to GitHub API | PRs, issues, CI status, releases — all GitHub operations |
 | [mlr](https://miller.readthedocs.io/) (miller) | `awk`/`cut` on CSV | CSV and TSV processing — same pipeline design as `jq` |
-| [sg](https://ast-grep.github.io/) (ast-grep) | `rg` for code patterns | Structural code search and replace using AST patterns, not text |
+| [ast-grep](https://ast-grep.github.io/) | `rg` for code patterns | Structural code search and replace using AST patterns, not text |
 | [shellcheck](https://www.shellcheck.net/) | — | Lints shell scripts; catches portability bugs and common mistakes |
-| [shfmt](https://github.com/mvdan/sh) | — | Formats shell scripts consistently |
 | [sqlcmd](https://github.com/microsoft/go-sqlcmd) | — | SQL Server and Azure SQL query runner |
-| [tlrc](https://github.com/tldr-pages/tlrc) | `man` | Short, example-driven command help (`tldr`) |
-| [bat](https://github.com/sharkdp/bat) | `cat` | File display with syntax highlighting and line numbers |
-| [eza](https://github.com/eza-community/eza) | `ls` | Directory listings with git status per file |
 | [fzf](https://github.com/junegunn/fzf) | — | Interactive fuzzy selection from any list |
-| [direnv](https://direnv.net/) | — | Project-scoped environment variables via `.envrc` |
-| [zoxide](https://github.com/ajeetdsouza/zoxide) | `cd` | Smarter directory jumping based on frecency |
+| [direnv](https://direnv.net/) | — | Project-scoped environment variables via `.envrc`. mise's build does not run on Windows; install with `winget install direnv.direnv`. |
 | [delta](https://github.com/dandavison/delta) | — | Syntax-highlighted git diffs |
 
 ## Why These Tools
 
-Most developer machines ship with `grep`, `find`, `cat`, and `ls`. The tools installed here are faster, safer, and composable — and make a measurable difference when working with an AI agent.
+Most developer machines ship with `grep` and `find`. The tools installed here are faster, safer, and composable — and make a measurable difference when working with an AI agent.
 
 **Search that stays out of your way**
 
@@ -145,11 +139,11 @@ Config files, API responses, and log output are almost always JSON, YAML, TOML, 
 
 **Code changes that are precise, not approximate**
 
-`sg` (ast-grep) understands code syntax, not just text. When you need to find every call to a function, rename a method across a codebase, or locate all imports of a module, text search produces false positives. `sg` matches the AST — it finds exactly what you mean regardless of whitespace or formatting differences.
+`ast-grep` understands code syntax, not just text. When you need to find every call to a function, rename a method across a codebase, or locate all imports of a module, text search produces false positives. `ast-grep` matches the AST — it finds exactly what you mean regardless of whitespace or formatting differences.
 
 **Shell scripts that don't come back to haunt you**
 
-`shellcheck` catches portability bugs, quoting mistakes, and common errors that only surface on a different OS or shell version. `shfmt` formats scripts consistently. Running both before committing a script costs seconds and prevents the kind of subtle breakage that costs hours.
+`shellcheck` catches portability bugs, quoting mistakes, and common errors that only surface on a different OS or shell version. Running it before committing a script costs seconds and prevents the kind of subtle breakage that costs hours.
 
 **GitHub without the browser**
 
@@ -157,7 +151,7 @@ Config files, API responses, and log output are almost always JSON, YAML, TOML, 
 
 **Better diffs, less friction**
 
-`delta` replaces the default git diff output with syntax-highlighted, side-by-side diffs. Code review in the terminal becomes readable. `bat` does the same for individual files — syntax highlighting and line numbers everywhere `cat` used to be plain text.
+`delta` replaces the default git diff output with syntax-highlighted, side-by-side diffs. Code review in the terminal becomes readable.
 
 **For AI agents specifically**
 
@@ -166,13 +160,13 @@ All of the above applies when an AI agent is doing the work, but Claude Code and
 ## Ownership Boundaries
 
 - This setup **does** install tools from the repo's [mise.toml](mise.toml).
-- This setup **does** install a repo-owned global mise fragment under `%APPDATA%\mise\conf.d`.
-- This setup **does** install repo-managed shell snippets under `%USERPROFILE%\.ai-dev-setup`.
-- This setup **does** add one include block to PowerShell profiles and `~/.bashrc`.
-- This setup **does** copy slash commands into `~/.claude/commands/`, overwriting files with the same names.
-- This setup **does not** overwrite `%APPDATA%\mise\config.toml`.
+- This setup **does** set the User `MISE_DATA_DIR` to `C:\GitHub\.mise` and adds that folder's shims to the User `PATH`.
+- This setup **does** install a repo-owned global mise fragment under `~/.config/mise/conf.d`.
+- This setup **does** add one include block to PowerShell profiles and `~/.bashrc` and rewrites only that block.
+- This setup **does** copy skills into `~/.claude/skills/`, overwriting files with the same names.
+- This setup **does not** overwrite `~/.config/mise/config.toml`.
 - This setup **does not** overwrite user content in `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`; with `-InstallAgentTemplates`, it creates or updates only the repo-managed blocks.
-- With `-InstallAgentTemplates`, this setup merges allow rules for the installed tools and deny rules for `grep` and `find` into `~/.claude/settings.json`, preserving all other existing permissions.
+- With `-InstallAgentTemplates`, this setup edits `~/.claude/settings.json`: it adds the allow and deny rules and one env key from [settings-permissions.json](managed-config/claude/settings-permissions.json). It never removes a rule, and it backs the file up once as `settings.json.bak-ai-dev-setup`.
 
 ## Re-running
 

@@ -1,7 +1,7 @@
 ﻿# install-dev-tools.ps1
 # Configures a Windows developer machine for agent-assisted development.
 # Installs mise, installs tools from the repo's manifest, configures git,
-# installs repo-managed shell snippets, and optionally manages global agent template blocks.
+# wires repo-managed shell snippets into shell profiles, and optionally manages global agent template blocks.
 # Safe to run multiple times -- skips or preserves user-owned config when possible.
 #
 # Usage:
@@ -116,6 +116,14 @@ function Get-TextFileState {
         }
     }
 
+    # StreamReader reports a BOM-writing UTF-8 encoding even for files without a BOM. A BOM breaks
+    # ~/.bashrc, so keep the file's original choice.
+    if ($encoding -is [System.Text.UTF8Encoding]) {
+        $bytes = [System.IO.File]::ReadAllBytes($Path)
+        $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+        $encoding = [System.Text.UTF8Encoding]::new($hasBom)
+    }
+
     $newlineMatch = [regex]::Match($content, "`r`n|`n|`r")
     $newLine = if ($newlineMatch.Success) { $newlineMatch.Value } else { Get-PreferredNewLine -Path $Path }
 
@@ -135,40 +143,6 @@ function Write-TextFile {
 
     Ensure-ParentDirectory -Path $Path
     [System.IO.File]::WriteAllText($Path, $Content, $Encoding)
-}
-
-function Add-NamedBlockIfMissing {
-    param(
-        [Parameter(Mandatory = $true)][string]$File,
-        [Parameter(Mandatory = $true)][string]$Marker,
-        [Parameter(Mandatory = $true)][string]$Content
-    )
-
-    try {
-        $state = Get-TextFileState -Path $File
-    } catch {
-        Write-Warn $_.Exception.Message
-        return "skipped"
-    }
-
-    if ($state.Content -match [regex]::Escape($Marker)) {
-        return "unchanged"
-    }
-
-    $normalizedContent = ($Content -replace "`r`n", "`n") -replace "`r", "`n"
-    if ($state.NewLine -ne "`n") {
-        $normalizedContent = $normalizedContent -replace "`n", $state.NewLine
-    }
-
-    $prefix = if ([string]::IsNullOrEmpty($state.Content)) { "" } else { $state.NewLine }
-    try {
-        Write-TextFile -Path $File -Content ($state.Content + $prefix + $normalizedContent) -Encoding $state.Encoding
-    } catch {
-        Write-Warn "Could not update text file '$File': $($_.Exception.Message)"
-        return "skipped"
-    }
-
-    return "inserted"
 }
 
 function Set-NamedBlock {
@@ -195,11 +169,13 @@ function Set-NamedBlock {
     $existingBlock = [regex]::Match($state.Content, $blockPattern)
 
     if ($existingBlock.Success) {
-        if ($existingBlock.Value.Trim() -eq $normalizedContent.Trim()) {
+        if ($existingBlock.Value.Trim() -ceq $normalizedContent.Trim()) {
             return "unchanged"
         }
 
-        $updated = $state.Content.Substring(0, $existingBlock.Index) + $normalizedContent + $state.Content.Substring($existingBlock.Index + $existingBlock.Length)
+        # Keep the line break the pattern consumed so a block in the middle of a file stays on its own lines.
+        $replacement = $normalizedContent + $existingBlock.Groups[1].Value
+        $updated = $state.Content.Substring(0, $existingBlock.Index) + $replacement + $state.Content.Substring($existingBlock.Index + $existingBlock.Length)
         try {
             Write-TextFile -Path $File -Content $updated -Encoding $state.Encoding
         } catch {
@@ -259,7 +235,9 @@ function Merge-ClaudeSettingsPermissions {
         return
     }
 
-    $fragment = (Get-Content -LiteralPath $FragmentPath -Raw | ConvertFrom-Json).permissions
+    $fragmentRoot = Get-Content -LiteralPath $FragmentPath -Raw | ConvertFrom-Json
+    $fragment = $fragmentRoot.permissions
+    $fragmentEnv = if ($fragmentRoot.PSObject.Properties.Name -contains "env") { $fragmentRoot.env } else { $null }
 
     Ensure-FileExists -Path $SettingsPath
     $raw = (Get-TextFileState -Path $SettingsPath).Content
@@ -279,35 +257,56 @@ function Merge-ClaudeSettingsPermissions {
         $settings | Add-Member -MemberType NoteProperty -Name "permissions" -Value ([pscustomobject]@{})
     }
 
-    $added = @()
+    $changes = @()
     foreach ($kind in @("allow", "deny")) {
         $rules = @($fragment.$kind)
         if ($settings.permissions.PSObject.Properties.Name -notcontains $kind) {
             $settings.permissions | Add-Member -MemberType NoteProperty -Name $kind -Value @()
         }
         $existing = @($settings.permissions.$kind)
+
         foreach ($rule in $rules) {
             if ($existing -notcontains $rule) {
                 $existing += $rule
-                $added += "$kind`: $rule"
+                $changes += "added ${kind}: $rule"
             }
         }
         $settings.permissions.$kind = $existing
     }
 
-    if ($added.Count -eq 0) {
+    # Env keys are added when absent. A different existing value is the user's choice and stays.
+    if ($null -ne $fragmentEnv) {
+        if ($settings.PSObject.Properties.Name -notcontains "env" -or $null -eq $settings.env) {
+            $settings | Add-Member -MemberType NoteProperty -Name "env" -Value ([pscustomobject]@{}) -Force
+        }
+        foreach ($property in $fragmentEnv.PSObject.Properties) {
+            if ($settings.env.PSObject.Properties.Name -notcontains $property.Name) {
+                $settings.env | Add-Member -MemberType NoteProperty -Name $property.Name -Value $property.Value
+                $changes += "added env: $($property.Name)=$($property.Value)"
+            } elseif ($settings.env.($property.Name) -ne $property.Value) {
+                Write-Warn "settings.json env $($property.Name) is '$($settings.env.($property.Name))'; leaving it unchanged (wanted '$($property.Value)')"
+            }
+        }
+    }
+
+    if ($changes.Count -eq 0) {
         Write-Skip "Claude settings.json permission rules already current"
         return
     }
 
     $json = $settings | ConvertTo-Json -Depth 20
     try {
+        $backupPath = "$SettingsPath.bak-ai-dev-setup"
+        if ((Get-Item -LiteralPath $SettingsPath).Length -gt 0 -and -not (Test-Path -LiteralPath $backupPath)) {
+            Copy-Item -LiteralPath $SettingsPath -Destination $backupPath
+            Write-Ok "settings.json backed up -> $backupPath"
+        }
         Write-TextFile -Path $SettingsPath -Content $json -Encoding ([System.Text.UTF8Encoding]::new($false))
     } catch {
         Write-Fail "Could not update '$SettingsPath': $($_.Exception.Message)"
         return
     }
-    Write-Ok "Claude settings.json permission rules added: $($added -join ', ')"
+    Write-Ok "Claude settings.json updated: $($changes -join '; ')"
 }
 
 function Get-GitConfigValue {
@@ -427,22 +426,20 @@ function Install-RequiredModule {
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$managedRoot = Join-Path $env:USERPROFILE ".ai-dev-setup"
 $repoManagedConfigDir = Join-Path $scriptDir "managed-config"
 $miseManagedFragmentName = "ai-dev-setup-tools.toml"
+$miseDataDir = Join-Path (Split-Path -Parent $scriptDir) ".mise"
 
 $managedPowerShellSource = Join-Path $repoManagedConfigDir "powershell\dev-tools-profile.ps1"
 $managedBashSource = Join-Path $repoManagedConfigDir "bash\dev-tools.bash"
 $managedMiseFragmentSource = Join-Path $scriptDir "mise.toml"
-$managedPowerShellTarget = Join-Path $managedRoot "powershell\dev-tools-profile.ps1"
-$managedBashTarget = Join-Path $managedRoot "bash\dev-tools.bash"
 $agentTemplateSource = Join-Path $scriptDir "agent-tools.md"
 $agentClaudeTemplateSource = Join-Path $scriptDir "agent-tools-claude.md"
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE ".codex" }
 $claudeSettingsPermissionsSource = Join-Path $repoManagedConfigDir "claude\settings-permissions.json"
 
 function Get-MiseConfigDir {
-    return Join-Path $env:APPDATA "mise"
+    return Join-Path $env:USERPROFILE ".config\mise"
 }
 
 Write-Host "`n---------------------------------------------" -ForegroundColor DarkGray
@@ -457,26 +454,21 @@ Write-Host "   * ripgrep, fd       -- fast file and content search" -ForegroundC
 Write-Host "   * jq, yq, mlr       -- JSON, YAML, and CSV processors" -ForegroundColor White
 Write-Host "   * gh                -- GitHub CLI" -ForegroundColor White
 Write-Host "   * sqlcmd            -- SQL Server / Azure SQL query runner" -ForegroundColor White
-Write-Host "   * sg (ast-grep)     -- structural code search and replace" -ForegroundColor White
-Write-Host "   * shellcheck, shfmt -- shell script linting and formatting" -ForegroundColor White
-Write-Host "   * bat               -- syntax-highlighted file viewer (cat replacement)" -ForegroundColor White
+Write-Host "   * ast-grep          -- structural code search and replace" -ForegroundColor White
+Write-Host "   * shellcheck        -- shell script linting" -ForegroundColor White
 Write-Host "   * delta             -- syntax-highlighted diff viewer" -ForegroundColor White
 Write-Host "   * fzf               -- fuzzy finder" -ForegroundColor White
-Write-Host "   * zoxide            -- smarter cd command" -ForegroundColor White
-Write-Host "   * eza               -- modern file listing (ls replacement)" -ForegroundColor White
-Write-Host "   * tlrc              -- community-maintained command cheat sheets" -ForegroundColor White
-Write-Host "   * direnv            -- per-directory environment variables" -ForegroundColor White
 Write-Host ""
 Write-Host " CONFIGURE" -ForegroundColor Yellow
-Write-Host "   * Global mise      -> install repo-owned fragment in %APPDATA%\\mise\\conf.d" -ForegroundColor White
+Write-Host "   * Global mise      -> install repo-owned fragment in ~\.config\mise\conf.d" -ForegroundColor White
+Write-Host "   * MISE_DATA_DIR     -> $miseDataDir (endpoint protection allows binaries there)" -ForegroundColor White
 Write-Host "   * User PATH         -- add mise shims so tools work in all apps" -ForegroundColor White
 Write-Host "   * Git global config -- set delta defaults only when unset" -ForegroundColor White
-Write-Host "   * Managed snippets  -> %USERPROFILE%\\.ai-dev-setup" -ForegroundColor White
-Write-Host "   * PowerShell / bash -- add one include block that sources those snippets" -ForegroundColor White
-Write-Host "   * Claude commands   -> ~/.claude/commands/ (fork-pr, ado-ticket)" -ForegroundColor White
+Write-Host "   * PowerShell / bash -- add one include block that sources the snippets in this repo" -ForegroundColor White
+Write-Host "   * Claude skills     -> ~/.claude/skills/ (fork-pr, ado-ticket)" -ForegroundColor White
 if ($InstallAgentTemplates) {
     Write-Host "   * Agent templates   -- manage ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md" -ForegroundColor White
-    Write-Host "   * Claude settings   -- merge allow/deny rules into ~/.claude/settings.json (denies grep/find; forces rg/fd)" -ForegroundColor White
+    Write-Host "   * Claude settings   -- merge allow/deny rules into ~/.claude/settings.json (denies grep/find and secret-file reads; allows the agent tools)" -ForegroundColor White
 } else {
     Write-Host "   * Agent templates   -- no global agent files will be modified" -ForegroundColor White
 }
@@ -485,7 +477,7 @@ Write-Host " INSTALL PowerShell modules (CurrentUser scope)" -ForegroundColor Ye
 Write-Host "   * PSReadLine        -- improved PowerShell editing experience" -ForegroundColor White
 Write-Host "   * Terminal-Icons    -- file type icons in terminal listings" -ForegroundColor White
 Write-Host ""
-Write-Host " This script does not overwrite %APPDATA%\\mise\\config.toml; it manages a separate fragment file.`n" -ForegroundColor DarkGray
+Write-Host " This script does not overwrite ~\.config\mise\config.toml; it manages a separate fragment file.`n" -ForegroundColor DarkGray
 Write-Host "---------------------------------------------`n" -ForegroundColor DarkGray
 
 if (-not $Yes) {
@@ -524,6 +516,16 @@ Write-Step "Installing tools from this repo's mise.toml"
 if (-not (Test-CommandAvailable -Name "mise")) {
     Write-Skip "mise not found -- skipping tool installation"
 } else {
+    # Endpoint protection blocks binaries under %LOCALAPPDATA%\mise and allows them under C:\GitHub,
+    # so mise keeps installs and shims next to this repo.
+    if ([System.Environment]::GetEnvironmentVariable("MISE_DATA_DIR", "User") -eq $miseDataDir) {
+        Write-Skip "MISE_DATA_DIR already set"
+    } else {
+        [System.Environment]::SetEnvironmentVariable("MISE_DATA_DIR", $miseDataDir, "User")
+        Write-Ok "MISE_DATA_DIR = $miseDataDir"
+    }
+    $env:MISE_DATA_DIR = $miseDataDir
+
     $managedMiseFragmentTarget = Join-Path (Get-MiseConfigDir) "conf.d\$miseManagedFragmentName"
     Install-ManagedFile -Source $managedMiseFragmentSource -Destination $managedMiseFragmentTarget
     mise trust $managedMiseFragmentTarget 2>&1 | Out-Null
@@ -544,7 +546,7 @@ if (-not (Test-CommandAvailable -Name "mise")) {
         }
     }
 
-    $shimsDir = Join-Path $env:LOCALAPPDATA "mise\shims"
+    $shimsDir = Join-Path $miseDataDir "shims"
     $currentPath = [System.Environment]::GetEnvironmentVariable("PATH", "User")
     $pathParts = @($currentPath -split ";" | Where-Object { $_ -and $_.Trim() -ne "" })
     if ($pathParts -contains $shimsDir) {
@@ -558,6 +560,51 @@ if (-not (Test-CommandAvailable -Name "mise")) {
     # that were just installed by mise without requiring a new terminal session.
     if ($env:PATH -notlike "*$shimsDir*") {
         $env:PATH = "$shimsDir;$env:PATH"
+    }
+}
+
+Write-Step "Verifying installed tools"
+
+if (-not (Test-CommandAvailable -Name "mise")) {
+    Write-Skip "mise not found -- skipping tool verification"
+} else {
+    # Run each binary once. This catches tools mise did not activate and binaries that
+    # endpoint protection blocks ("Access is denied").
+    $toolChecks = @(
+        @{ Name = "rg";       Args = "--version" }, @{ Name = "fd";         Args = "--version" }
+        @{ Name = "jq";       Args = "--version" }, @{ Name = "yq";         Args = "--version" }
+        @{ Name = "mlr";      Args = "--version" }, @{ Name = "gh";         Args = "--version" }
+        @{ Name = "ast-grep"; Args = "--version" }, @{ Name = "shellcheck"; Args = "--version" }
+        @{ Name = "delta";    Args = "--version" }, @{ Name = "fzf";        Args = "--version" }
+        @{ Name = "sqlcmd";   Args = "-?" }
+    )
+    $badTools = @()
+    # Run from the home directory so the repo's own mise.toml cannot mask a global fragment that mise does not read.
+    Push-Location $env:USERPROFILE
+    try {
+        foreach ($check in $toolChecks) {
+            $whichOutput = @(mise which $check.Name 2>$null)
+            $toolPath = if ($whichOutput.Count -gt 0) { "$($whichOutput[0])" } else { "" }
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($toolPath)) {
+                $badTools += "$($check.Name) (not active in mise)"
+                continue
+            }
+            try {
+                & $toolPath $check.Args *> $null
+                if ($LASTEXITCODE -ne 0) { $badTools += "$($check.Name) (exit code $LASTEXITCODE)" }
+            } catch {
+                $badTools += "$($check.Name) (blocked or not runnable: $($_.Exception.Message))"
+            }
+        }
+    } finally {
+        Pop-Location
+    }
+
+    if ($badTools.Count -eq 0) {
+        Write-Skip "all $($toolChecks.Count) tools run"
+    } else {
+        foreach ($bad in $badTools) { Write-Warn "tool check failed: $bad" }
+        Write-Host "       If a binary is blocked, ask your endpoint-protection admin to allow the mise install folder." -ForegroundColor DarkGray
     }
 }
 
@@ -595,10 +642,6 @@ if (Test-ModuleInstallPrerequisites) {
     Write-Warn "Skipping PowerShell module installation until prerequisites are available"
 }
 
-Write-Step "Installing managed shell snippets"
-Install-ManagedFile -Source $managedPowerShellSource -Destination $managedPowerShellTarget
-Install-ManagedFile -Source $managedBashSource -Destination $managedBashTarget
-
 Write-Step "Configuring PowerShell profiles"
 
 $policy = Get-CurrentUserExecutionPolicy
@@ -612,13 +655,16 @@ if ($null -eq $policy) {
     Write-Skip "ExecutionPolicy already allows profile scripts ($policy)"
 }
 
+# Profiles source the snippets from this repo: endpoint protection blocks scripts copied under the home directory.
+$includeStart = "# >>> ai-dev-setup: include >>>"
+$includeEnd = "# <<< ai-dev-setup: include <<<"
+$psSnippetPath = $managedPowerShellSource -replace "'", "''"
 $psIncludeBlock = @"
-# >>> ai-dev-setup: include >>>
-`$aiDevSetupProfile = Join-Path `$HOME ".ai-dev-setup\powershell\dev-tools-profile.ps1"
-if (Test-Path -LiteralPath `$aiDevSetupProfile) {
-    . `$aiDevSetupProfile
+$includeStart
+if (Test-Path -LiteralPath '$psSnippetPath') {
+    . '$psSnippetPath'
 }
-# <<< ai-dev-setup: include <<<
+$includeEnd
 "@
 
 $psHosts = @(
@@ -639,9 +685,10 @@ foreach ($psHost in $psHosts) {
     }
 
     $profilePath = $profilePath.Trim()
-    $profileResult = Add-NamedBlockIfMissing -File $profilePath -Marker ">>> ai-dev-setup: include >>>" -Content $psIncludeBlock
+    $profileResult = Set-NamedBlock -File $profilePath -StartMarker $includeStart -EndMarker $includeEnd -Content $psIncludeBlock
     switch ($profileResult) {
         "inserted"  { Write-Ok "$($psHost.Name) include block added" }
+        "updated"   { Write-Ok "$($psHost.Name) include block updated" }
         "unchanged" { Write-Skip "$($psHost.Name) include block already configured" }
         default     { Write-Skip "$($psHost.Name) include block skipped" }
     }
@@ -650,17 +697,20 @@ foreach ($psHost in $psHosts) {
 Write-Step "Configuring bash (.bashrc)"
 
 $bashrc = Join-Path $env:USERPROFILE ".bashrc"
+# Git Bash path form: C:\GitHub\x -> /c/GitHub/x
+$bashSnippetPath = "/" + $managedBashSource.Substring(0, 1).ToLowerInvariant() + $managedBashSource.Substring(2).Replace("\", "/")
 $bashIncludeBlock = @"
-# >>> ai-dev-setup: include >>>
-if [ -f "`$HOME/.ai-dev-setup/bash/dev-tools.bash" ]; then
-    . "`$HOME/.ai-dev-setup/bash/dev-tools.bash"
+$includeStart
+if [ -f "$bashSnippetPath" ]; then
+    . "$bashSnippetPath"
 fi
-# <<< ai-dev-setup: include <<<
+$includeEnd
 "@
 
-$bashResult = Add-NamedBlockIfMissing -File $bashrc -Marker ">>> ai-dev-setup: include >>>" -Content $bashIncludeBlock
+$bashResult = Set-NamedBlock -File $bashrc -StartMarker $includeStart -EndMarker $includeEnd -Content $bashIncludeBlock
 switch ($bashResult) {
     "inserted"  { Write-Ok "bash include block added" }
+    "updated"   { Write-Ok "bash include block updated" }
     "unchanged" { Write-Skip "bash include block already configured" }
     default     { Write-Skip "bash include block skipped" }
 }
@@ -707,20 +757,19 @@ $agentTemplateContent
     Merge-ClaudeSettingsPermissions -SettingsPath $claudeSettingsPath -FragmentPath $claudeSettingsPermissionsSource
 }
 
-Write-Step "Installing Claude commands"
+Write-Step "Installing Claude skills"
 
-$skillSourceDir = Join-Path $scriptDir "managed-config\claude\commands"
-$skillDestDir = Join-Path $env:USERPROFILE ".claude\commands"
+$skillSourceDir = Join-Path $scriptDir "managed-config\claude\skills"
+$skillDestDir = Join-Path $env:USERPROFILE ".claude\skills"
 
 if (-not (Test-Path -LiteralPath $skillSourceDir)) {
     Write-Skip "no skills found at $skillSourceDir"
 } else {
-    $skillFiles = @(Get-ChildItem -LiteralPath $skillSourceDir -Filter "*.md")
-    if ($skillFiles.Count -eq 0) {
-        Write-Skip "no .md files in $skillSourceDir"
-    } else {
-        foreach ($skillFile in $skillFiles) {
-            Install-ManagedFile -Source $skillFile.FullName -Destination (Join-Path $skillDestDir $skillFile.Name)
+    $skillDirs = @(Get-ChildItem -LiteralPath $skillSourceDir -Directory)
+    foreach ($skillDir in $skillDirs) {
+        foreach ($file in Get-ChildItem -LiteralPath $skillDir.FullName -File -Recurse) {
+            $relative = $file.FullName.Substring($skillSourceDir.Length).TrimStart("\")
+            Install-ManagedFile -Source $file.FullName -Destination (Join-Path $skillDestDir $relative)
         }
     }
 }
@@ -735,5 +784,5 @@ if ($script:HadFailures) {
 }
 Write-Host " Open a new terminal window for all changes to take effect." -ForegroundColor Yellow
 Write-Host " Run 'gh auth login' if you haven't authenticated with GitHub." -ForegroundColor Yellow
-Write-Host " Managed shell files live under %USERPROFILE%\\.ai-dev-setup." -ForegroundColor Yellow
+Write-Host " Shell profiles source snippets from $repoManagedConfigDir; keep the repo at this path." -ForegroundColor Yellow
 Write-Host "---------------------------------------------`n" -ForegroundColor DarkGray

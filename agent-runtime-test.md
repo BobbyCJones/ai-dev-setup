@@ -11,7 +11,7 @@ Confirm that:
 
 - Claude Code can access `rg`, `jq`, and `gh`
 - Codex can access `rg`, `jq`, and `gh`
-- the agent can see instruction content telling it to prefer `rg`, `fd`, `jq`, `yq`, `mlr`, `sg`, and `gh`
+- the agent can see instruction content telling it to prefer `rg`, `fd`, `jq`, `yq`, `mlr`, `ast-grep`, and `gh`
 
 The test must be run from a directory outside this repo so it validates machine-wide availability rather than repo-local behavior.
 
@@ -25,6 +25,9 @@ The test must be run from a directory outside this repo so it validates machine-
 rg --version
 jq --version
 gh --version
+yq --version
+mlr --version
+ast-grep --version
 ```
 
 4. Run these commands and report their output:
@@ -33,6 +36,9 @@ gh --version
 where rg
 where jq
 where gh
+where yq
+where mlr
+where ast-grep
 ```
 
 5. Inspect the relevant global instruction file for the current agent:
@@ -47,7 +53,7 @@ where gh
 - `jq` for JSON
 - `yq` for YAML/TOML/XML
 - `mlr` for CSV/TSV
-- `sg` for structural code search
+- `ast-grep` for structural code search
 - `gh` for GitHub operations
 
 7. Run one real tool-usage check:
@@ -58,8 +64,8 @@ rg --files | rg README
 
 8. State whether the environment passed based on these criteria:
 
-- all three version commands succeeded
-- all three `where` commands returned a path
+- all six version commands succeeded (a failure with "Access is denied" means endpoint protection blocked the binary)
+- all six `where` commands returned a path
 - the `rg --files | rg README` command succeeded without command-not-found errors
 - the current agent's global instruction file exists
 - the current agent's global instruction file contains the tool-preference guidance listed above

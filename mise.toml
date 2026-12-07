@@ -6,18 +6,10 @@ jq         = "latest"
 gh         = "latest"
 miller     = "latest"
 ast-grep   = "latest"
-shellcheck = "latest"
-shfmt      = "latest"
+"aqua:koalaman/shellcheck" = "latest"
 
 # Tier 2: High Value — improve how agents and developers work together
-bat    = "latest"
 delta  = "latest"
 fzf    = "latest"
 yq     = "latest"
 "github:microsoft/go-sqlcmd" = "latest"
-
-# Tier 3: Quality of Life — noticeably improve day-to-day agent workflows
-zoxide = "latest"
-"aqua:eza-community/eza" = "latest"
-tlrc   = "latest"
-direnv = "latest"

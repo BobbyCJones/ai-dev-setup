@@ -1,17 +1,33 @@
 {
+  "env": {
+    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"
+  },
   "permissions": {
     "allow": [
-      "Bash(sg *)",
-      "Bash(mlr *)",
+      "Bash(ast-grep *)",
       "Bash(shellcheck *)",
-      "Bash(shfmt *)",
       "Bash(mise list*)",
       "Bash(mise ls*)",
-      "Bash(mise install*)"
+      "Bash(jq *)",
+      "Bash(yq *)",
+      "Bash(mlr *)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr list*)",
+      "Bash(gh pr diff*)",
+      "Bash(gh pr checks*)",
+      "Bash(gh issue view*)",
+      "Bash(gh issue list*)",
+      "Bash(gh run list*)",
+      "Bash(gh run view*)"
     ],
     "deny": [
       "Bash(grep *)",
-      "Bash(find *)"
+      "Bash(find *)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.azure/**)"
     ]
   }
 }

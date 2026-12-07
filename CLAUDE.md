@@ -1,2 +1,1 @@
-# CLAUDE.md
-See [AGENTS.md](AGENTS.md) for full repository guidance.
+@AGENTS.md
