@@ -17,7 +17,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 | `project-setup.md` | Per-project `mise.toml`, `.envrc`, and agent file guidance |
 | `install-dev-tools.ps1` | Idempotent installer (`-Yes`, `-InstallAgentTemplates`) |
 | `install-dev-tools.bat` | Double-click wrapper; always passes `-InstallAgentTemplates` |
-| `mise.toml` | Tool manifest; also installed as `%APPDATA%\mise\conf.d\ai-dev-setup-tools.toml` |
+| `mise.toml` | Tool manifest; also installed as `~/.config/mise/conf.d/ai-dev-setup-tools.toml` |
 | `managed-config/powershell/`, `managed-config/bash/` | Shell snippets copied to `~/.ai-dev-setup/` |
 | `managed-config/claude/skills/` | Skills copied to `~/.claude/skills/` |
 | `managed-config/claude/settings-permissions.json` | Allow, deny, and env rules merged into `~/.claude/settings.json` |
@@ -28,7 +28,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 ## Installer Flow
 
 1. Install mise via winget if missing.
-2. Copy `mise.toml` to `conf.d` as the global fragment, run `mise install` here, add mise shims to the User `PATH`.
+2. Set `MISE_DATA_DIR` to `.mise` beside this repo (`C:\GitHub\.mise`), because endpoint protection blocks binaries under `%LOCALAPPDATA%\mise`. Copy `mise.toml` to `conf.d` as the global fragment, run `mise install` here, and put the mise shims on the User `PATH`.
 3. Set delta-related git config keys only when unset.
 4. Install `PSReadLine` and `Terminal-Icons`.
 5. Copy shell snippets and add one include block to each PowerShell profile and `~/.bashrc`.

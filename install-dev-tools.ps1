@@ -453,6 +453,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $managedRoot = Join-Path $env:USERPROFILE ".ai-dev-setup"
 $repoManagedConfigDir = Join-Path $scriptDir "managed-config"
 $miseManagedFragmentName = "ai-dev-setup-tools.toml"
+$miseDataDir = Join-Path (Split-Path -Parent $scriptDir) ".mise"
 
 $managedPowerShellSource = Join-Path $repoManagedConfigDir "powershell\dev-tools-profile.ps1"
 $managedBashSource = Join-Path $repoManagedConfigDir "bash\dev-tools.bash"
@@ -465,7 +466,7 @@ $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USER
 $claudeSettingsPermissionsSource = Join-Path $repoManagedConfigDir "claude\settings-permissions.json"
 
 function Get-MiseConfigDir {
-    return Join-Path $env:APPDATA "mise"
+    return Join-Path $env:USERPROFILE ".config\mise"
 }
 
 Write-Host "`n---------------------------------------------" -ForegroundColor DarkGray
@@ -486,7 +487,8 @@ Write-Host "   * delta             -- syntax-highlighted diff viewer" -Foregroun
 Write-Host "   * fzf               -- fuzzy finder" -ForegroundColor White
 Write-Host ""
 Write-Host " CONFIGURE" -ForegroundColor Yellow
-Write-Host "   * Global mise      -> install repo-owned fragment in %APPDATA%\\mise\\conf.d" -ForegroundColor White
+Write-Host "   * Global mise      -> install repo-owned fragment in ~\.config\mise\conf.d" -ForegroundColor White
+Write-Host "   * MISE_DATA_DIR     -> $miseDataDir (endpoint protection allows binaries there)" -ForegroundColor White
 Write-Host "   * User PATH         -- add mise shims so tools work in all apps" -ForegroundColor White
 Write-Host "   * Git global config -- set delta defaults only when unset" -ForegroundColor White
 Write-Host "   * Managed snippets  -> %USERPROFILE%\\.ai-dev-setup" -ForegroundColor White
@@ -503,7 +505,7 @@ Write-Host " INSTALL PowerShell modules (CurrentUser scope)" -ForegroundColor Ye
 Write-Host "   * PSReadLine        -- improved PowerShell editing experience" -ForegroundColor White
 Write-Host "   * Terminal-Icons    -- file type icons in terminal listings" -ForegroundColor White
 Write-Host ""
-Write-Host " This script does not overwrite %APPDATA%\\mise\\config.toml; it manages a separate fragment file.`n" -ForegroundColor DarkGray
+Write-Host " This script does not overwrite ~\.config\mise\config.toml; it manages a separate fragment file.`n" -ForegroundColor DarkGray
 Write-Host "---------------------------------------------`n" -ForegroundColor DarkGray
 
 if (-not $Yes) {
@@ -542,6 +544,16 @@ Write-Step "Installing tools from this repo's mise.toml"
 if (-not (Test-CommandAvailable -Name "mise")) {
     Write-Skip "mise not found -- skipping tool installation"
 } else {
+    # Endpoint protection blocks binaries under %LOCALAPPDATA%\mise and allows them under C:\GitHub,
+    # so mise keeps installs and shims next to this repo.
+    if ([System.Environment]::GetEnvironmentVariable("MISE_DATA_DIR", "User") -eq $miseDataDir) {
+        Write-Skip "MISE_DATA_DIR already set"
+    } else {
+        [System.Environment]::SetEnvironmentVariable("MISE_DATA_DIR", $miseDataDir, "User")
+        Write-Ok "MISE_DATA_DIR = $miseDataDir"
+    }
+    $env:MISE_DATA_DIR = $miseDataDir
+
     $managedMiseFragmentTarget = Join-Path (Get-MiseConfigDir) "conf.d\$miseManagedFragmentName"
     Install-ManagedFile -Source $managedMiseFragmentSource -Destination $managedMiseFragmentTarget
     mise trust $managedMiseFragmentTarget 2>&1 | Out-Null
@@ -562,7 +574,7 @@ if (-not (Test-CommandAvailable -Name "mise")) {
         }
     }
 
-    $shimsDir = Join-Path $env:LOCALAPPDATA "mise\shims"
+    $shimsDir = Join-Path $miseDataDir "shims"
     $currentPath = [System.Environment]::GetEnvironmentVariable("PATH", "User")
     $pathParts = @($currentPath -split ";" | Where-Object { $_ -and $_.Trim() -ne "" })
     if ($pathParts -contains $shimsDir) {

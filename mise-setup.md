@@ -4,7 +4,7 @@ Installs universal CLI tools via [mise](https://mise.jdx.dev), configures git de
 
 ## Overview
 
-[mise](https://mise.jdx.dev) is a polyglot tool version manager. This repo uses a local [mise.toml](mise.toml) as the canonical tool manifest. The setup script installs a repo-owned fragment at `%APPDATA%\mise\conf.d\ai-dev-setup-tools.toml`, which makes those tools active everywhere without taking ownership of your main global `%APPDATA%\mise\config.toml`.
+[mise](https://mise.jdx.dev) is a polyglot tool version manager. This repo uses a local [mise.toml](mise.toml) as the canonical tool manifest. The setup script installs a repo-owned fragment at `~/.config/mise/conf.d/ai-dev-setup-tools.toml`, which makes those tools active everywhere without taking ownership of your main global `~/.config/mise/config.toml`.
 
 Repo-managed sources:
 
@@ -90,7 +90,7 @@ gh auth status
 
 ```powershell
 Get-ChildItem $HOME\.ai-dev-setup -Recurse
-Get-ChildItem $env:APPDATA\mise\conf.d
+Get-ChildItem $HOME\.config\mise\conf.d
 ```
 
 ## Reference

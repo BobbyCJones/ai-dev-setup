@@ -41,8 +41,8 @@ See [mise-setup.md](mise-setup.md) for the detailed walkthrough and verification
 What the installer does globally:
 
 1. Installs `mise` if it is not already present.
-2. Installs the CLI tools declared in [mise.toml](mise.toml) so they are available in any terminal, and adds the mise shims directory to the User `PATH`.
-3. Installs a repo-owned global mise fragment under `%APPDATA%\mise\conf.d`.
+2. Installs the CLI tools declared in [mise.toml](mise.toml) under `C:\GitHub\.mise` (the User `MISE_DATA_DIR`), where endpoint protection allows them to run, and adds that folder's shims to the User `PATH`.
+3. Installs a repo-owned global mise fragment under `~/.config/mise/conf.d`.
 4. Copies managed shell snippets to `%USERPROFILE%\.ai-dev-setup`.
 5. Adds one include block to PowerShell profiles and `~/.bashrc` so shell activation works automatically.
 6. Sets `delta` git defaults for any keys not already set.
@@ -161,11 +161,12 @@ All of the above applies when an AI agent is doing the work, but Claude Code and
 ## Ownership Boundaries
 
 - This setup **does** install tools from the repo's [mise.toml](mise.toml).
-- This setup **does** install a repo-owned global mise fragment under `%APPDATA%\mise\conf.d`.
+- This setup **does** set the User `MISE_DATA_DIR` to `C:\GitHub\.mise` and adds that folder's shims to the User `PATH`.
+- This setup **does** install a repo-owned global mise fragment under `~/.config/mise/conf.d`.
 - This setup **does** install repo-managed shell snippets under `%USERPROFILE%\.ai-dev-setup`.
 - This setup **does** add one include block to PowerShell profiles and `~/.bashrc`.
 - This setup **does** copy skills into `~/.claude/skills/`, overwriting files with the same names.
-- This setup **does not** overwrite `%APPDATA%\mise\config.toml`.
+- This setup **does not** overwrite `~/.config/mise/config.toml`.
 - This setup **does not** overwrite user content in `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`; with `-InstallAgentTemplates`, it creates or updates only the repo-managed blocks.
 - With `-InstallAgentTemplates`, this setup edits `~/.claude/settings.json`: it adds the allow and deny rules and one env key from [settings-permissions.json](managed-config/claude/settings-permissions.json). It never removes a rule, and it backs the file up once as `settings.json.bak-ai-dev-setup`.
 
