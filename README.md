@@ -41,7 +41,7 @@ See [mise-setup.md](mise-setup.md) for the detailed walkthrough and verification
 What the installer does globally:
 
 1. Installs `mise` if it is not already present.
-2. Installs the CLI tools declared in [mise.toml](mise.toml) under `C:\GitHub\.mise` (the User `MISE_DATA_DIR`), where endpoint protection allows them to run, and adds that folder's shims to the User `PATH`.
+2. Installs the CLI tools declared in [mise.toml](mise.toml) under `C:\GitHub\.mise` (the User `MISE_DATA_DIR`), where endpoint protection allows them to run, and adds that folder's shims to the User `PATH`. Runs each tool once and warns about any that mise did not activate or that endpoint protection blocks.
 3. Installs a repo-owned global mise fragment under `~/.config/mise/conf.d`.
 4. Copies managed shell snippets to `%USERPROFILE%\.ai-dev-setup`.
 5. Adds one include block to PowerShell profiles and `~/.bashrc` so shell activation works automatically.

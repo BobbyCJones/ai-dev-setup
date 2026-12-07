@@ -29,11 +29,12 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 
 1. Install mise via winget if missing.
 2. Set `MISE_DATA_DIR` to `.mise` beside this repo (`C:\GitHub\.mise`), because endpoint protection blocks binaries under `%LOCALAPPDATA%\mise`. Copy `mise.toml` to `conf.d` as the global fragment, run `mise install` here, and put the mise shims on the User `PATH`.
-3. Set delta-related git config keys only when unset.
-4. Install `PSReadLine` and `Terminal-Icons`.
-5. Copy shell snippets and add one include block to each PowerShell profile and `~/.bashrc`.
-6. With `-InstallAgentTemplates`: update the managed blocks in the two global agent files. Add missing permission rules and env keys to `~/.claude/settings.json`, and back up the file once.
-7. Copy `managed-config/claude/skills/*/` to `~/.claude/skills/`.
+3. Run every tool once. Warn about tools mise did not activate or that endpoint protection blocks.
+4. Set delta-related git config keys only when unset.
+5. Install `PSReadLine` and `Terminal-Icons`.
+6. Copy shell snippets and add one include block to each PowerShell profile and `~/.bashrc`.
+7. With `-InstallAgentTemplates`: update the managed blocks in the two global agent files. Add missing permission rules and env keys to `~/.claude/settings.json`, and back up the file once.
+8. Copy `managed-config/claude/skills/*/` to `~/.claude/skills/`.
 
 ## Maintenance Rules
 
@@ -51,7 +52,7 @@ User-facing setup lives in [README.md](README.md). This file covers maintenance.
 
 No automated tests exist. After installer or template changes:
 
-1. Run `.\install-dev-tools.ps1 -Yes -InstallAgentTemplates` twice. On the second run, every managed file and block must report `[--]`.
+1. Run `.\install-dev-tools.ps1 -Yes -InstallAgentTemplates` twice. On the second run, every managed file and block must report `[--]` and the tool check must report no `[??]`.
 2. Open a new shell and run `mise list`.
 3. Run the check in [agent-runtime-test.md](agent-runtime-test.md) from outside this repo.
 

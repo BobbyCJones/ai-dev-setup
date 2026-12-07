@@ -591,6 +591,51 @@ if (-not (Test-CommandAvailable -Name "mise")) {
     }
 }
 
+Write-Step "Verifying installed tools"
+
+if (-not (Test-CommandAvailable -Name "mise")) {
+    Write-Skip "mise not found -- skipping tool verification"
+} else {
+    # Run each binary once. This catches tools mise did not activate and binaries that
+    # endpoint protection blocks ("Access is denied").
+    $toolChecks = @(
+        @{ Name = "rg";       Args = "--version" }, @{ Name = "fd";         Args = "--version" }
+        @{ Name = "jq";       Args = "--version" }, @{ Name = "yq";         Args = "--version" }
+        @{ Name = "mlr";      Args = "--version" }, @{ Name = "gh";         Args = "--version" }
+        @{ Name = "ast-grep"; Args = "--version" }, @{ Name = "shellcheck"; Args = "--version" }
+        @{ Name = "delta";    Args = "--version" }, @{ Name = "fzf";        Args = "--version" }
+        @{ Name = "sqlcmd";   Args = "-?" }
+    )
+    $badTools = @()
+    # Run from the home directory so the repo's own mise.toml cannot mask a global fragment that mise does not read.
+    Push-Location $env:USERPROFILE
+    try {
+        foreach ($check in $toolChecks) {
+            $whichOutput = @(mise which $check.Name 2>$null)
+            $toolPath = if ($whichOutput.Count -gt 0) { "$($whichOutput[0])" } else { "" }
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($toolPath)) {
+                $badTools += "$($check.Name) (not active in mise)"
+                continue
+            }
+            try {
+                & $toolPath $check.Args *> $null
+                if ($LASTEXITCODE -ne 0) { $badTools += "$($check.Name) (exit code $LASTEXITCODE)" }
+            } catch {
+                $badTools += "$($check.Name) (blocked or not runnable: $($_.Exception.Message))"
+            }
+        }
+    } finally {
+        Pop-Location
+    }
+
+    if ($badTools.Count -eq 0) {
+        Write-Skip "all $($toolChecks.Count) tools run"
+    } else {
+        foreach ($bad in $badTools) { Write-Warn "tool check failed: $bad" }
+        Write-Host "       If a binary is blocked, ask your endpoint-protection admin to allow the mise install folder." -ForegroundColor DarkGray
+    }
+}
+
 Write-Step "Configuring git to use delta for diffs"
 
 $hasGit = Test-CommandAvailable -Name "git"
